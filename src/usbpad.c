@@ -42,6 +42,7 @@ struct usbpad {
     char path[24];
     char name[64];
     int kind;                   /* USBPAD_* (usbdesc.h) */
+    int atari_mode;             /* Hyperkin Trooper: Atari layout instead of PS5 */
     uint8_t ep_in, ep_out;
     uint16_t mps, mps_out;
     struct usb_fs_endpoint ep[N_RD + 1];
@@ -799,6 +800,16 @@ const char *usbpad_name(const usbpad *u)
     return u && u->name[0] ? u->name : "USB controller";
 }
 
+int usbpad_can_atari(const usbpad *u)
+{
+    return u && u->kind == USBPAD_ATARI_USBC;
+}
+
+void usbpad_set_atari(usbpad *u, int on)
+{
+    if (u && u->kind == USBPAD_ATARI_USBC) u->atari_mode = on != 0;
+}
+
 const char *usbpad_mode(const usbpad *u)
 {
     if (!u) return "DInput";
@@ -912,7 +923,7 @@ int usbpad_poll(usbpad *u, pad_state *st)
         if (u->kind == USBPAD_XINPUT ? usbpad_parse_xinput(u->buf[i], (int)u->lenp[i][0], st)
             : u->kind == USBPAD_SWITCH ? switch_parse(u->buf[i], (int)u->lenp[i][0], &u->swcal, st)
             : u->kind == USBPAD_ATARI ? usbpad_parse_atari(u->buf[i], (int)u->lenp[i][0], st)
-            : u->kind == USBPAD_ATARI_USBC ? usbpad_parse_atari_usbc(u->buf[i], (int)u->lenp[i][0], st)
+            : u->kind == USBPAD_ATARI_USBC ? usbpad_parse_atari_usbc(u->buf[i], (int)u->lenp[i][0], st, u->atari_mode)
                                        : usbpad_parse_8bitdo(u->buf[i], (int)u->lenp[i][0], st)) {
             if (!u->logged_first) {
                 u->logged_first = 1;

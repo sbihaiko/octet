@@ -22,12 +22,13 @@ static void expect(const char *what, unsigned char b0, unsigned char x, unsigned
     }
 }
 
-static void expect_usbc(const char *what, unsigned char x, unsigned char y, unsigned char btn, uint32_t buttons)
+static void expect_usbc(const char *what, int atari, unsigned char x, unsigned char y,
+                        unsigned char btn, uint32_t buttons)
 {
     const unsigned char r[8] = { x, y, 0x80, 0x80, 0x80, 0x80, btn, 0 };
     pad_state st;
 
-    if (!usbpad_parse_atari_usbc(r, 8, &st)) {
+    if (!usbpad_parse_atari_usbc(r, 8, &st, atari)) {
         printf("FAIL usbc %s: not parsed\n", what);
         fails++;
         return;
@@ -70,20 +71,33 @@ int main(void)
         fails++;
     }
 
-    /* Hyperkin Trooper V2 (2e24:386a) */
-    expect_usbc("idle", 0x7f, 0x7f, 0x00, 0);
-    expect_usbc("fire left", 0x7f, 0x7f, 0x01, PAD_CROSS);
-    expect_usbc("fire right", 0x7f, 0x7f, 0x02, PAD_CROSS);
-    expect_usbc("LB", 0x7f, 0x7f, 0x04, PAD_L1);
-    expect_usbc("RB", 0x7f, 0x7f, 0x08, PAD_R1);
-    expect_usbc("Select", 0x7f, 0x7f, 0x10, PAD_TOUCHPAD);
-    expect_usbc("Start", 0x7f, 0x7f, 0x20, PAD_OPTIONS);
-    expect_usbc("up", 0x7f, 0x00, 0x00, PAD_UP);
-    expect_usbc("right", 0xff, 0x7f, 0x00, PAD_RIGHT);
-    expect_usbc("down", 0x7f, 0xff, 0x00, PAD_DOWN);
-    expect_usbc("left", 0x00, 0x7f, 0x00, PAD_LEFT);
-    expect_usbc("up-left", 0x00, 0x00, 0x00, PAD_UP | PAD_LEFT);
-    expect_usbc("down-right+fire", 0xff, 0xff, 0x01, PAD_DOWN | PAD_RIGHT | PAD_CROSS);
+    /* Hyperkin Trooper V2 (2e24:386a), PS5 layout */
+    expect_usbc("ps5 idle", 0, 0x7f, 0x7f, 0x00, 0);
+    expect_usbc("ps5 fire left", 0, 0x7f, 0x7f, 0x01, PAD_CROSS);
+    expect_usbc("ps5 fire right", 0, 0x7f, 0x7f, 0x02, PAD_CIRCLE);
+    expect_usbc("ps5 LB", 0, 0x7f, 0x7f, 0x04, PAD_L1);
+    expect_usbc("ps5 RB", 0, 0x7f, 0x7f, 0x08, PAD_R1);
+    expect_usbc("ps5 Select", 0, 0x7f, 0x7f, 0x10, PAD_TOUCHPAD);
+    expect_usbc("ps5 Start", 0, 0x7f, 0x7f, 0x20, PAD_OPTIONS);
+    expect_usbc("ps5 right", 0, 0xff, 0x7f, 0x00, PAD_RIGHT);
+    expect_usbc("ps5 up-left", 0, 0x00, 0x00, 0x00, PAD_UP | PAD_LEFT);
+
+    /* Hyperkin Trooper V2, Atari layout: both fires and LB are Cross; RB is
+     * left as R1 for main.c to turn into the Decathlon turbo. */
+    expect_usbc("atari fire left", 1, 0x7f, 0x7f, 0x01, PAD_CROSS);
+    expect_usbc("atari fire right", 1, 0x7f, 0x7f, 0x02, PAD_CROSS);
+    expect_usbc("atari LB", 1, 0x7f, 0x7f, 0x04, PAD_CROSS);
+    expect_usbc("atari all fires", 1, 0x7f, 0x7f, 0x07, PAD_CROSS);
+    expect_usbc("atari RB", 1, 0x7f, 0x7f, 0x08, PAD_R1);
+    expect_usbc("atari Select", 1, 0x7f, 0x7f, 0x10, PAD_TOUCHPAD);
+    expect_usbc("atari Start", 1, 0x7f, 0x7f, 0x20, PAD_OPTIONS);
+    expect_usbc("atari down+LB", 1, 0x7f, 0xff, 0x04, PAD_DOWN | PAD_CROSS);
+
+    if (usbpad_parse_atari_usbc((const unsigned char[8]){ 0x7f, 0x7f, 0x80, 0x80, 0x80, 0x80, 0, 0 },
+                                7, &st, 0)) {
+        printf("FAIL usbc: short report parsed\n");
+        fails++;
+    }
     printf("%s (%d failure(s))\n", fails ? "FAILED" : "all passed", fails);
     return fails != 0;
 }

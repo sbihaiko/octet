@@ -38,14 +38,20 @@ void usbpad_rumble(usbpad *u, uint8_t large, uint8_t small);
 const char *usbpad_name(const usbpad *u);     /* the product, as the device names itself */
 const char *usbpad_mode(const usbpad *u);     /* "DInput" or "XInput" */
 
+/* The Hyperkin Trooper V2 can use the PS5 layout or the Atari layout
+ * (config.h "atari"). */
+int  usbpad_can_atari(const usbpad *u);
+void usbpad_set_atari(usbpad *u, int on);
+
 /* The 8BitDo report 1 to a DualSense state. Returns 0 if it is not one. */
 int usbpad_parse_8bitdo(const unsigned char *r, int n, pad_state *st);
 
 /* The Atari CX Wireless Controller HID report to a DualSense state. Returns 0 if it is not one. */
 int usbpad_parse_atari(const unsigned char *r, int n, pad_state *st);
 
-/* The Hyperkin Trooper V2 (2e24:386a) HID report to a DualSense state. */
-int usbpad_parse_atari_usbc(const unsigned char *r, int n, pad_state *st);
+/* The Hyperkin Trooper V2 (2e24:386a) HID report to a DualSense state.
+ * atari_mode: 0 PS5 layout, 1 Atari layout (both fires and LB Cross). */
+int usbpad_parse_atari_usbc(const unsigned char *r, int n, pad_state *st, int atari_mode);
 
 /* An XInput (Xbox 360) input report to a DualSense state. 0 if it is not one. */
 int usbpad_parse_xinput(const unsigned char *r, int n, pad_state *st);

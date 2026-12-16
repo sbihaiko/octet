@@ -48,6 +48,7 @@
 #define T_SCAN     100          /* ms between looks for new pads (the USB Wireless Adapter 2 shows
                                    its XInput identity for under a second) */
 #define T_RESEND   50           /* ms: the last state is sent again at least this often */
+#define T_TURBO    60           /* ms per left/right step of the Trooper Atari turbo */
 /* No silence timeout: the dongle only reports changes, so a pad held still is
  * silent. When the controller sleeps or switches off, the dongle enumerates
  * again as "8BitDo IDLE", which ends the open device (usbpad_poll -> -1). */
@@ -70,6 +71,10 @@ typedef struct {
     int ps_latch;               /* PS (Home) held since before: not a new press */
     char model[80];             /* "<name> (<mode>)", for the notifications */
     int swap;                   /* A/B and X/Y exchanged (config.h) */
+    int atari;                  /* Hyperkin Trooper V2 in Atari layout (config.h) */
+    int turbo_on;               /* Atari mode: RB held, alternating left/right */
+    unsigned char turbo_phase;
+    long turbo_at;
     int xinput;                 /* View + Menu as the touchpad (combo.h) */
     combo combo;
     pad_state sent;             /* what the virtual pad was last given */
@@ -119,6 +124,20 @@ static void set_swap(int slot, int on)
              config_set_swap(name, on) ? "" : " (not saved)");
 }
 
+static void set_atari(int slot, int on)
+{
+    ctl *c = &g_ctl[slot];
+    const char *name;
+
+    if (!c->pad || !usbpad_can_atari(c->pad)) return;
+    name = usbpad_name(c->pad);
+    c->atari = on;
+    c->turbo_on = 0;
+    usbpad_set_atari(c->pad, on);
+    log_line("slot %d: %s layout for \"%s\"%s", slot, on ? "Atari" : "PS5", name,
+             config_set_atari(name, on) ? "" : " (not saved)");
+}
+
 /* What the settings page shows. */
 static void web_fill(web_pad *w, long now)
 {
@@ -138,6 +157,8 @@ static void web_fill(web_pad *w, long now)
         snprintf(w[i].mode, sizeof w[i].mode, "%s", usbpad_mode(c->pad));
         snprintf(w[i].user, sizeof w[i].user, "%s", c->user);
         w[i].swap = c->swap;
+        w[i].atari = c->atari;
+        w[i].atari_capable = usbpad_can_atari(c->pad);
         w[i].st = c->vpad_made ? c->sent : c->st;
     }
 }
@@ -161,6 +182,24 @@ static void ctl_poll(int slot, long now)
 
     if (r > 0 && c->swap) config_apply_swap(&c->st);
 
+    /* Hyperkin Trooper V2 in Atari layout: RB is the Decathlon turbo. While it
+     * is held, the D-pad alternates left and right. The parser leaves RB as R1
+     * in this layout so it can be told apart from the other buttons. */
+    if (r > 0 && c->atari && usbpad_can_atari(c->pad)) {
+        if (c->st.buttons & PAD_R1) {
+            c->st.buttons &= ~(uint32_t)PAD_R1;
+            if (!c->turbo_on) {
+                c->turbo_on = 1;
+                c->turbo_phase = 0;
+                c->turbo_at = now;
+            }
+            c->st.buttons &= ~(uint32_t)(PAD_LEFT | PAD_RIGHT);
+            c->st.buttons |= c->turbo_phase ? PAD_RIGHT : PAD_LEFT;
+        } else {
+            c->turbo_on = 0;
+        }
+    }
+
     if (r < 0) {
         usbpad_close(c->pad);
         c->pad = NULL;
@@ -171,6 +210,7 @@ static void ctl_poll(int slot, long now)
             notify("%s disconnected", c->model);
         }
         c->turned_off = 0;              /* switched off for real: it starts afresh */
+        c->turbo_on = 0;
         pad_state_reset(&c->st);
     } else if (r > 0) {
         int ps_new = (c->st.buttons & PAD_PS) && !c->ps_latch;
@@ -195,6 +235,13 @@ static void ctl_poll(int slot, long now)
         c->last_sent = now;
     } else if (c->vpad_made && (now - c->last_sent >= T_RESEND || (c->xinput && c->combo.held))) {
         ctl_send(slot, now);            /* keep the pad fed; let a held-back View or Menu out */
+    }
+    if (r == 0 && c->atari && c->turbo_on && c->vpad_made && now - c->turbo_at >= T_TURBO) {
+        c->turbo_phase ^= 1;
+        c->turbo_at = now;
+        c->st.buttons &= ~(uint32_t)(PAD_LEFT | PAD_RIGHT);
+        c->st.buttons |= c->turbo_phase ? PAD_RIGHT : PAD_LEFT;
+        ctl_send(slot, now);
     }
 }
 
@@ -348,11 +395,19 @@ int main(void)
                 if ((g_ctl[i].pad = usbpad_open())) {
                     g_ctl[i].turned_off = 0;
                     g_ctl[i].swap = config_swap(usbpad_name(g_ctl[i].pad));
+                    g_ctl[i].atari = usbpad_can_atari(g_ctl[i].pad) &&
+                                     config_atari(usbpad_name(g_ctl[i].pad));
+                    usbpad_set_atari(g_ctl[i].pad, g_ctl[i].atari);
+                    g_ctl[i].turbo_on = 0;
+                    g_ctl[i].turbo_phase = 0;
+                    g_ctl[i].turbo_at = 0;
                     g_ctl[i].xinput = !strcmp(usbpad_mode(g_ctl[i].pad), "XInput");
                     combo_reset(&g_ctl[i].combo);
                     g_ctl[i].user_at = -10000;
                     g_ctl[i].rumbling = 0;
-                    log_line("slot %d: %s%s", i, usbpad_name(g_ctl[i].pad), g_ctl[i].swap ? ", A/B and X/Y swapped" : "");
+                    log_line("slot %d: %s%s%s", i, usbpad_name(g_ctl[i].pad),
+                             g_ctl[i].swap ? ", A/B and X/Y swapped" : "",
+                             g_ctl[i].atari ? ", Atari layout" : "");
                 }
                 break;
             }
@@ -366,7 +421,7 @@ int main(void)
         {
             web_pad w[HOST_MAX_PADS];
             web_fill(w, now);
-            web_poll(w, HOST_MAX_PADS, set_swap);
+            web_poll(w, HOST_MAX_PADS, set_swap, set_atari);
         }
 
         /* Turned off from the console's menu (or the console dropped it): the

@@ -25,19 +25,29 @@ int main(void)
     config_load(path);                   /* read back from the file */
     CHECK(config_swap("8BitDo USB Wireless Adapter 2"), "swap lost on reload");
 
+    CHECK(!config_atari("Trooper V2"), "atari on with no line");
+    CHECK(config_set_atari("Trooper V2", 1), "set atari");
+    config_load(path);
+    CHECK(config_atari("Trooper V2") && !config_atari("Other"), "atari lost on reload");
+    CHECK(config_swap("8BitDo USB Wireless Adapter 2"), "swap lost after atari saved");
+    CHECK(config_set_atari("Trooper V2", 0), "unset atari");
+    config_load(path);
+    CHECK(!config_atari("Trooper V2"), "atari kept after unset");
+
     CHECK(config_set_swap("8BitDo USB Wireless Adapter 2", 0), "unset");
     config_load(path);
     CHECK(!config_swap("8BitDo USB Wireless Adapter 2"), "swap kept after unset");
 
     /* lines it does not know are kept, a damaged file is no harm */
     f = fopen(path, "w");
-    fputs("# octet settings\nfuture-option 7\nswap Some Pad\n\nswap\n", f);
+    fputs("# octet settings\nfuture-option 7\nswap Some Pad\natari Another Pad\n\nswap\n", f);
     fclose(f);
     config_load(path);
-    CHECK(config_swap("Some Pad"), "swap from a hand-written file");
+    CHECK(config_swap("Some Pad") && config_atari("Another Pad"), "settings from a hand-written file");
     config_set_swap("Other Pad", 1);
     config_load(path);
-    CHECK(config_swap("Some Pad") && config_swap("Other Pad"), "a swap lost on save");
+    CHECK(config_swap("Some Pad") && config_swap("Other Pad") && config_atari("Another Pad"),
+          "a setting lost on save");
 
     pad_state_reset(&st);
     st.buttons = PAD_CROSS | PAD_SQUARE | PAD_UP | PAD_L1;

@@ -25,18 +25,21 @@ void config_load(const char *path)
     fclose(f);
 }
 
-static int is_swap_of(const char *line, const char *name)
+static int is_of(const char *line, const char *key, const char *name)
 {
-    return !strncmp(line, "swap ", 5) && !strcmp(line + 5, name);
+    size_t k = strlen(key);
+
+    return !strncmp(line, key, k) && line[k] == ' ' && !strcmp(line + k + 1, name);
 }
 
-int config_swap(const char *name)
+static int is_swap_of(const char *line, const char *name)
 {
-    int i;
+    return is_of(line, "swap", name);
+}
 
-    for (i = 0; i < g_n; i++)
-        if (is_swap_of(g_lines[i], name)) return 1;
-    return 0;
+static int is_atari_of(const char *line, const char *name)
+{
+    return is_of(line, "atari", name);
 }
 
 static int save(void)
@@ -52,24 +55,53 @@ static int save(void)
     return rename(tmp, g_path) == 0;
 }
 
-int config_set_swap(const char *name, int on)
+static int has_line(int (*match)(const char *, const char *), const char *name)
 {
     int i;
 
-    if (!name[0] || strlen(name) + 6 > LINE_LEN) return 0;
-    if (on == config_swap(name)) return 1;
+    for (i = 0; i < g_n; i++)
+        if (match(g_lines[i], name)) return 1;
+    return 0;
+}
+
+static int set_line(int (*match)(const char *, const char *), const char *key, const char *name, int on)
+{
+    int i;
+
+    if (!name[0] || strlen(name) + strlen(key) + 2 > LINE_LEN) return 0;
+    if (on == has_line(match, name)) return 1;
     if (on) {
         if (g_n == MAX_LINES) return 0;
-        snprintf(g_lines[g_n++], LINE_LEN, "swap %s", name);
+        snprintf(g_lines[g_n++], LINE_LEN, "%s %s", key, name);
     } else {
         for (i = 0; i < g_n; i++)
-            if (is_swap_of(g_lines[i], name)) {
+            if (match(g_lines[i], name)) {
                 memmove(g_lines[i], g_lines[i + 1], (size_t)(g_n - i - 1) * LINE_LEN);
                 g_n--;
                 i--;
             }
     }
     return save();
+}
+
+int config_swap(const char *name)
+{
+    return has_line(is_swap_of, name);
+}
+
+int config_atari(const char *name)
+{
+    return has_line(is_atari_of, name);
+}
+
+int config_set_swap(const char *name, int on)
+{
+    return set_line(is_swap_of, "swap", name, on);
+}
+
+int config_set_atari(const char *name, int on)
+{
+    return set_line(is_atari_of, "atari", name, on);
 }
 
 void config_apply_swap(pad_state *st)

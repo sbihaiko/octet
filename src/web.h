@@ -23,11 +23,14 @@ typedef struct {
     char mode[8];               /* DInput, XInput */
     char user[40];              /* the console user it is given to, "" none */
     int swap;
+    int atari;                  /* Trooper V2: Atari layout */
+    int atari_capable;          /* this pad has an Atari layout to choose */
     pad_state st;
 } web_pad;
 
 int  web_start(int port);       /* 0 if it cannot listen (logged) */
-void web_poll(const web_pad *pads, int n, void (*set_swap)(int slot, int on));
+void web_poll(const web_pad *pads, int n, void (*set_swap)(int slot, int on),
+              void (*set_atari)(int slot, int on));
 void web_stop(void);
 
 /* The console's address on the local network, for the notification. 0 if unknown. */

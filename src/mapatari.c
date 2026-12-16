@@ -22,16 +22,25 @@ int usbpad_parse_atari(const unsigned char *r, int n, pad_state *st)
 /* Hyperkin Trooper V2 (2e24:386a), from its HID report descriptor and reports
  * captured on macOS: [0] X and [1] Y (00, 7f centre, ff; Y grows down),
  * [2..5] 0x80, [6] buttons, [7] 0x00:
- *   bits 0 and 1: the two fire buttons (both Cross)
- *   bit 2: LB (L1)  bit 3: RB (R1)
- *   bit 4: Select (touchpad, RetroPad SELECT)  bit 5: Start (Options, RetroPad START) */
-int usbpad_parse_atari_usbc(const unsigned char *r, int n, pad_state *st)
+ *   bits 0 and 1: the two fire buttons
+ *   bit 2: LB  bit 3: RB
+ *   bit 4: Select (touchpad, RetroPad SELECT)  bit 5: Start (Options, RetroPad START)
+ * PS5 mode: left fire Cross, right fire Circle, LB L1, RB R1.
+ * Atari mode: both fires and LB Cross; RB stays R1 here for main.c to turn into
+ * the Decathlon turbo (alternating left and right). */
+int usbpad_parse_atari_usbc(const unsigned char *r, int n, pad_state *st, int atari_mode)
 {
     if (n < 8) return 0;
     pad_state_reset(st);
-    if (r[6] & 0x03) st->buttons |= PAD_CROSS;
-    if (r[6] & 0x04) st->buttons |= PAD_L1;
-    if (r[6] & 0x08) st->buttons |= PAD_R1;
+    if (atari_mode) {
+        if (r[6] & 0x07) st->buttons |= PAD_CROSS;
+        if (r[6] & 0x08) st->buttons |= PAD_R1;
+    } else {
+        if (r[6] & 0x01) st->buttons |= PAD_CROSS;
+        if (r[6] & 0x02) st->buttons |= PAD_CIRCLE;
+        if (r[6] & 0x04) st->buttons |= PAD_L1;
+        if (r[6] & 0x08) st->buttons |= PAD_R1;
+    }
     if (r[6] & 0x10) st->buttons |= PAD_TOUCHPAD;
     if (r[6] & 0x20) st->buttons |= PAD_OPTIONS;
     if (r[0] <= 0x40) st->buttons |= PAD_LEFT;

@@ -99,8 +99,10 @@ int web_status_json(const web_pad *pads, int n, char *out, int size)
         json_str(user, sizeof user, p->user);
         len += snprintf(out + len, (size_t)(size - len),
                         "%s{\"slot\":%d,\"name\":%s,\"mode\":\"%s\",\"connected\":%d,\"user\":%s,\"swap\":%d,"
+                        "\"atari\":%d,\"atari_capable\":%d,"
                         "\"buttons\":%u,\"lx\":%u,\"ly\":%u,\"rx\":%u,\"ry\":%u,\"l2\":%u,\"r2\":%u}",
                         first ? "" : ",", i, name, p->mode, p->connected ? 1 : 0, user, p->swap ? 1 : 0,
+                        p->atari ? 1 : 0, p->atari_capable ? 1 : 0,
                         (unsigned)p->st.buttons, p->st.lx, p->st.ly, p->st.rx, p->st.ry, p->st.l2, p->st.r2);
         first = 0;
     }
@@ -149,7 +151,8 @@ static int query_int(const char *path, const char *key)
     return -1;
 }
 
-static void handle(int fd, char *req, const web_pad *pads, int n, void (*set_swap)(int slot, int on))
+static void handle(int fd, char *req, const web_pad *pads, int n, void (*set_swap)(int slot, int on),
+                   void (*set_atari)(int slot, int on))
 {
     char method[8], path[256];
     static char json[4096];
@@ -171,12 +174,22 @@ static void handle(int fd, char *req, const web_pad *pads, int n, void (*set_swa
         }
         set_swap(slot, on);
         respond(fd, "200 OK", "application/json", "{\"ok\":true}", 11);
+    } else if (!strcmp(method, "POST") && !strncmp(path, "/api/atari", 10)) {
+        int slot = query_int(path, "slot"), on = query_int(path, "on");
+        if (slot < 0 || slot >= n || !pads[slot].present || !pads[slot].atari_capable ||
+            (on != 0 && on != 1)) {
+            respond(fd, "400 Bad Request", "application/json", "{\"ok\":false}", 12);
+            return;
+        }
+        set_atari(slot, on);
+        respond(fd, "200 OK", "application/json", "{\"ok\":true}", 11);
     } else {
         respond(fd, "404 Not Found", "text/plain", "not found\n", 10);
     }
 }
 
-void web_poll(const web_pad *pads, int n, void (*set_swap)(int slot, int on))
+void web_poll(const web_pad *pads, int n, void (*set_swap)(int slot, int on),
+              void (*set_atari)(int slot, int on))
 {
     long now;
     int i;
@@ -210,7 +223,7 @@ void web_poll(const web_pad *pads, int n, void (*set_swap)(int slot, int on))
             g_cl[i].buf[g_cl[i].len] = 0;
         }
         if (strstr(g_cl[i].buf, "\r\n\r\n") || g_cl[i].len >= REQ_MAX - 1) {
-            handle(g_cl[i].fd, g_cl[i].buf, pads, n, set_swap);
+            handle(g_cl[i].fd, g_cl[i].buf, pads, n, set_swap, set_atari);
         } else if (!(r == 0 || (r < 0 && errno != EAGAIN && errno != EINTR)) && now - g_cl[i].t0 < T_CLIENT) {
             continue;                           /* still coming */
         }

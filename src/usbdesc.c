@@ -134,7 +134,9 @@ int usbdesc_string(const unsigned char *d, int len, char *out, size_t size)
     if (d[0] < len) len = d[0];
     for (i = 2; i + 1 < len && n + 1 < size; i += 2) {
         unsigned c = d[i] | (unsigned)d[i + 1] << 8;
-        out[n++] = (char)(c >= 0x20 && c < 0x7F ? c : '?');
+        char ch = (char)(c >= 0x20 && c < 0x7F ? c : '?');
+        if (n == 0 && ch == ' ') continue;
+        out[n++] = ch;
     }
     while (n > 0 && out[n - 1] == ' ') n--;
     out[n] = 0;
