@@ -72,6 +72,7 @@ int32_t sceUserServiceGetLoginUserIdList(int32_t list[4]);
 int32_t sceUserServiceGetUserName(int32_t user, char *name, size_t size);
 int32_t sceUserServiceGetRegisteredUserIdList(int32_t list[16]);
 int32_t sceUserServiceLogin(int32_t user, uint64_t arg);
+int32_t sceUserServiceLogout(int32_t user);
 int32_t scePadInit(void);
 int32_t scePadSetProcessPrivilege(int32_t privilege);
 int32_t scePadGetHandle(int32_t user, int32_t type, int32_t index);
@@ -589,6 +590,29 @@ void vpad_set_name_user(int slot, const char *name)
 {
     if (slot < 0 || slot >= HOST_MAX_PADS) return;
     snprintf(g_want_name[slot], sizeof g_want_name[slot], "%s", name ? name : "");
+}
+
+static int32_t user_by_name(const char *want);
+
+/* octet: a controller left and its virtual pad is gone. Sign out the named
+ * PS5 user that pad was bound to, so it does not hold one of the four
+ * signed-in slots. Another live slot with the same name keeps it signed in.
+ * The main PS5 user is never named here and is never signed out. */
+void vpad_named_user_left(int slot)
+{
+    int i;
+    int32_t id, r;
+
+    if (slot < 0 || slot >= HOST_MAX_PADS || !g_want_name[slot][0]) return;
+    for (i = 0; i < HOST_MAX_PADS; i++) {
+        if (i == slot || !g_want_name[i][0] || strcmp(g_want_name[i], g_want_name[slot])) continue;
+        if (g_slot[i].st != VP_FREE) return;
+    }
+    id = user_by_name(g_want_name[slot]);
+    if (id == -1 || !signed_in(id)) return;
+    r = sceUserServiceLogout(id);
+    log_line("slot %d: logout user \"%s\" (%#x): %#x", slot, g_want_name[slot],
+             (unsigned)id, (unsigned)r);
 }
 
 int vpad_login_users(int32_t list[4])

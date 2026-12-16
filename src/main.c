@@ -282,6 +282,7 @@ static void ctl_poll(int slot, long now)
         c->pad = NULL;
         if (c->vpad_made) {
             vpad_remove(slot);
+            vpad_named_user_left(slot);
             c->vpad_made = 0;
             log_line("slot %d: controller left", slot);
             notify("%s disconnected", c->model);

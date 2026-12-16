@@ -58,6 +58,9 @@ int     vpad_user_name(int32_t user, char *out, size_t size);   /* 0 if unknown 
  * (Atari-1, Atari-2, Atari-USBC), logging that user in if needed. */
 void vpad_set_name_user(int slot, const char *name);
 
+/* octet: the controller left; sign out the named user this slot was bound to. */
+void vpad_named_user_left(int slot);
+
 /* octet: the signed-in users in RetroArch's physical port order; -1 for an
  * empty entry. 1 if the list could be read. */
 int  vpad_login_users(int32_t list[4]);
