@@ -82,12 +82,13 @@ int main(void)
     expect_usbc("ps5 right", 0, 0xff, 0x7f, 0x00, PAD_RIGHT);
     expect_usbc("ps5 up-left", 0, 0x00, 0x00, 0x00, PAD_UP | PAD_LEFT);
 
-    /* Hyperkin Trooper V2, Atari layout: both fires and LB are Cross; RB is
-     * left as R1 for main.c to turn into the Decathlon turbo. */
+    /* Hyperkin Trooper V2, Atari layout: both fires are Cross; LB stays L1 and
+     * RB stays R1 for main.c to turn into the continuous fire toggle and the
+     * Decathlon turbo. */
     expect_usbc("atari fire left", 1, 0x7f, 0x7f, 0x01, PAD_CROSS);
     expect_usbc("atari fire right", 1, 0x7f, 0x7f, 0x02, PAD_CROSS);
-    expect_usbc("atari LB", 1, 0x7f, 0x7f, 0x04, PAD_CROSS);
-    expect_usbc("atari all fires", 1, 0x7f, 0x7f, 0x07, PAD_CROSS);
+    expect_usbc("atari LB", 1, 0x7f, 0x7f, 0x04, PAD_L1);
+    expect_usbc("atari fires+LB", 1, 0x7f, 0x7f, 0x07, PAD_CROSS | PAD_L1);
     expect_usbc("atari RB", 1, 0x7f, 0x7f, 0x08, PAD_R1);
     expect_usbc("atari Select", 1, 0x7f, 0x7f, 0x10, PAD_TOUCHPAD);
     expect_usbc("atari Start", 1, 0x7f, 0x7f, 0x20, PAD_OPTIONS);

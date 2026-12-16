@@ -26,14 +26,15 @@ int usbpad_parse_atari(const unsigned char *r, int n, pad_state *st)
  *   bit 2: LB  bit 3: RB
  *   bit 4: Select (touchpad, RetroPad SELECT)  bit 5: Start (Options, RetroPad START)
  * PS5 mode: left fire Cross, right fire Circle, LB L1, RB R1.
- * Atari mode: both fires and LB Cross; RB stays R1 here for main.c to turn into
- * the Decathlon turbo (alternating left and right). */
+ * Atari mode: both fires Cross; LB stays L1 and RB stays R1 here for main.c to
+ * turn into the continuous fire toggle and the Decathlon turbo. */
 int usbpad_parse_atari_usbc(const unsigned char *r, int n, pad_state *st, int atari_mode)
 {
     if (n < 8) return 0;
     pad_state_reset(st);
     if (atari_mode) {
-        if (r[6] & 0x07) st->buttons |= PAD_CROSS;
+        if (r[6] & 0x03) st->buttons |= PAD_CROSS;
+        if (r[6] & 0x04) st->buttons |= PAD_L1;
         if (r[6] & 0x08) st->buttons |= PAD_R1;
     } else {
         if (r[6] & 0x01) st->buttons |= PAD_CROSS;

@@ -3,7 +3,8 @@
  *
  *   swap <controller name>    A/B and X/Y exchanged for that controller
  *   atari <controller name>   Hyperkin Trooper V2 in Atari layout: both fire
- *                             buttons and LB are Cross, RB is the Decathlon turbo
+ *                             buttons are Cross, LB toggles continuous fire, RB
+ *                             is the Decathlon turbo
  *
  * A controller is known by its name (usbpad_name), the same in all its
  * modes: through the 8BitDo USB Wireless Adapter 2 that is the adapter's, so

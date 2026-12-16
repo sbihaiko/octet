@@ -75,6 +75,8 @@ typedef struct {
     int turbo_on;               /* Atari mode: RB held, alternating left/right */
     unsigned char turbo_phase;
     long turbo_at;
+    int fire_on;                /* Atari mode: LB toggled continuous fire */
+    int lb_latch;               /* LB held since before: edge already seen */
     int xinput;                 /* View + Menu as the touchpad (combo.h) */
     combo combo;
     pad_state sent;             /* what the virtual pad was last given */
@@ -133,6 +135,8 @@ static void set_atari(int slot, int on)
     name = usbpad_name(c->pad);
     c->atari = on;
     c->turbo_on = 0;
+    c->fire_on = 0;
+    c->lb_latch = 0;
     usbpad_set_atari(c->pad, on);
     log_line("slot %d: %s layout for \"%s\"%s", slot, on ? "Atari" : "PS5", name,
              config_set_atari(name, on) ? "" : " (not saved)");
@@ -182,10 +186,22 @@ static void ctl_poll(int slot, long now)
 
     if (r > 0 && c->swap) config_apply_swap(&c->st);
 
-    /* Hyperkin Trooper V2 in Atari layout: RB is the Decathlon turbo. While it
-     * is held, the D-pad alternates left and right. The parser leaves RB as R1
-     * in this layout so it can be told apart from the other buttons. */
+    /* Hyperkin Trooper V2 in Atari layout: LB toggles continuous fire; RB is
+     * the Decathlon turbo, alternating left and right while held. The parser
+     * leaves LB as L1 and RB as R1 in this layout so they can be told apart
+     * from the momentary buttons. */
     if (r > 0 && c->atari && usbpad_can_atari(c->pad)) {
+        if (c->st.buttons & PAD_L1) {
+            if (!c->lb_latch) {
+                c->lb_latch = 1;
+                c->fire_on = !c->fire_on;
+                log_line("slot %d: continuous fire %s", slot, c->fire_on ? "on" : "off");
+            }
+        } else {
+            c->lb_latch = 0;
+        }
+        c->st.buttons &= ~(uint32_t)PAD_L1;
+        if (c->fire_on) c->st.buttons |= PAD_CROSS;
         if (c->st.buttons & PAD_R1) {
             c->st.buttons &= ~(uint32_t)PAD_R1;
             if (!c->turbo_on) {
@@ -211,6 +227,8 @@ static void ctl_poll(int slot, long now)
         }
         c->turned_off = 0;              /* switched off for real: it starts afresh */
         c->turbo_on = 0;
+        c->fire_on = 0;
+        c->lb_latch = 0;
         pad_state_reset(&c->st);
     } else if (r > 0) {
         int ps_new = (c->st.buttons & PAD_PS) && !c->ps_latch;
@@ -401,6 +419,8 @@ int main(void)
                     g_ctl[i].turbo_on = 0;
                     g_ctl[i].turbo_phase = 0;
                     g_ctl[i].turbo_at = 0;
+                    g_ctl[i].fire_on = 0;
+                    g_ctl[i].lb_latch = 0;
                     g_ctl[i].xinput = !strcmp(usbpad_mode(g_ctl[i].pad), "XInput");
                     combo_reset(&g_ctl[i].combo);
                     g_ctl[i].user_at = -10000;
