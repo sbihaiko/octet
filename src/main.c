@@ -186,6 +186,13 @@ static void ctl_poll(int slot, long now)
 
     if (r > 0 && c->swap) config_apply_swap(&c->st);
 
+    /* Hyperkin Trooper V2: Select + Start together is the PS button. */
+    if (r > 0 && usbpad_can_atari(c->pad) &&
+        (c->st.buttons & PAD_TOUCHPAD) && (c->st.buttons & PAD_OPTIONS)) {
+        c->st.buttons &= ~(uint32_t)(PAD_TOUCHPAD | PAD_OPTIONS);
+        c->st.buttons |= PAD_PS;
+    }
+
     /* Hyperkin Trooper V2 in Atari layout: LB toggles continuous fire; RB is
      * the Decathlon turbo, alternating left and right while held. The parser
      * leaves LB as L1 and RB as R1 in this layout so they can be told apart

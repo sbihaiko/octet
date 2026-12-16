@@ -46,7 +46,7 @@ static const char WEB_PAGE[] =
 "+'<label class=sw><input type=checkbox data-s='+p.slot+' data-k=swap'+(p.swap?' checked':'')+' onchange=sv(this)>'"
 "+'<span>Nintendo layout<small>Swap A/B and X/Y, for a pad whose bottom button acts as Circle</small></span></label>'"
 "+(p.atari_capable?'<label class=sw><input type=checkbox data-s='+p.slot+' data-k=atari'+(p.atari?' checked':'')+' onchange=sv(this)>'"
-"+'<span>Atari mode<small>Both fires = fire; LB toggles fire; RB = Decathlon turbo</small></span></label>':'')"
+"+'<span>Atari mode<small>Both fires = fire; LB toggles fire; RB = Decathlon turbo; Select+Start = PS</small></span></label>':'')"
 "+'<div class=btns>';for(var i=0;i<B.length;i++)h+='<span class=b data-m='+B[i][1]+'>'+B[i][0]+'</span>';"
 "h+='</div><div class=sticks><div class=stick><i></i></div><div class=stick><i></i></div>'"
 "+'<div class=trig>L2<div class=bar><i></i></div>R2<div class=bar><i></i></div></div></div></div>';return h}"
