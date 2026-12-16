@@ -56,14 +56,15 @@ int main(void)
     expect("down-right", 0, 0xff, 0xff, PAD_DOWN | PAD_RIGHT);
     expect("fire+left", 1, 0x00, 0x7f, PAD_CROSS | PAD_LEFT);
 
-    if (!usbpad_parse_atari((const unsigned char[8]){ 0, 0, 0x7f, 0x7f, 0, 0x5e, 0, 0 }, 8, &st) ||
-        st.lx != 128 || st.ly != 128) {
-        printf("FAIL centre stick\n");
+    if (!usbpad_parse_atari((const unsigned char[8]){ 0, 0, 0x00, 0xff, 0, 0x5e, 0, 0 }, 8, &st) ||
+        st.buttons != (PAD_DOWN | PAD_LEFT) || st.lx != 128 || st.ly != 128) {
+        printf("FAIL extreme stick: buttons %#x lx %u ly %u\n", (unsigned)st.buttons, st.lx, st.ly);
         fails++;
     }
-    if (!usbpad_parse_atari((const unsigned char[8]){ 0, 0, 0x00, 0xff, 0, 0x5e, 0, 0 }, 8, &st) ||
-        st.lx != 0 || st.ly != 255) {
-        printf("FAIL extreme stick\n");
+    if (!usbpad_parse_atari_usbc((const unsigned char[8]){ 0x00, 0xff, 0x80, 0x80, 0x80, 0x80, 0, 0 },
+                                 8, &st, 0) ||
+        st.buttons != (PAD_DOWN | PAD_LEFT) || st.lx != 128 || st.ly != 128) {
+        printf("FAIL usbc stick stays centred: buttons %#x lx %u ly %u\n", (unsigned)st.buttons, st.lx, st.ly);
         fails++;
     }
     if (usbpad_parse_atari(r, 7, &st)) {

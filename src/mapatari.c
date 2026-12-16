@@ -4,7 +4,9 @@
  * and reports captured on macOS while moving the joystick and pressing fire:
  *   [0] bit 0: fire  [1] 0x00  [2] X  [3] Y  [4..7] unused/status
  * X and Y are 00, 7f centre, ff; HID Y grows downwards.
- * The stick is the D-pad and the left stick at once; fire is Cross. */
+ * The stick is the D-pad only; fire is Cross. The axes stay centred because
+ * ES-DE maps both the D-pad and the left stick to menu navigation, and a
+ * joystick that sends both moves two entries on each flick. */
 int usbpad_parse_atari(const unsigned char *r, int n, pad_state *st)
 {
     if (n < 8) return 0;
@@ -14,8 +16,6 @@ int usbpad_parse_atari(const unsigned char *r, int n, pad_state *st)
     else if (r[2] >= 0xc0) st->buttons |= PAD_RIGHT;
     if (r[3] <= 0x40) st->buttons |= PAD_UP;
     else if (r[3] >= 0xc0) st->buttons |= PAD_DOWN;
-    st->lx = r[2] == 0x7f ? 128 : r[2];
-    st->ly = r[3] == 0x7f ? 128 : r[3];
     return 1;
 }
 
@@ -48,7 +48,5 @@ int usbpad_parse_atari_usbc(const unsigned char *r, int n, pad_state *st, int at
     else if (r[0] >= 0xc0) st->buttons |= PAD_RIGHT;
     if (r[1] <= 0x40) st->buttons |= PAD_UP;
     else if (r[1] >= 0xc0) st->buttons |= PAD_DOWN;
-    st->lx = r[0] == 0x7f ? 128 : r[0];
-    st->ly = r[1] == 0x7f ? 128 : r[1];
     return 1;
 }
