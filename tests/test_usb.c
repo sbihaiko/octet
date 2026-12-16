@@ -31,6 +31,13 @@ static const unsigned char desc_hid[] = {
     IFACE(0, 2, 0x03, 0x00, 0x00), HID, EP(0x84, 64, 1), EP(0x03, 64, 1),
 };
 
+/* Atari CX Wireless Controller, from octet-probe on the console: one HID
+ * interface, 8-byte reports every 10 ms. */
+static const unsigned char desc_atari[] = {
+    CFG(9 + 9 + 9 + 7, 1),
+    IFACE(0, 1, 0x03, 0x00, 0x00), HID, EP(0x81, 8, 10),
+};
+
 /* A boot keyboard and nothing else. */
 static const unsigned char desc_kbd[] = {
     CFG(9 + 9 + 9 + 7, 1),
@@ -99,6 +106,12 @@ static void test_choose(void)
     CHECK(usbdesc_choose(desc_hid, sizeof desc_hid, VID_8BITDO, 0, &p) == USBPAD_8BITDO, "8BitDo HID: not chosen");
     CHECK(p.ep_in == 0x84 && p.mps_in == 64, "8BitDo HID: in %#x/%u", p.ep_in, p.mps_in);
     CHECK(usbdesc_choose(desc_hid, sizeof desc_hid, 0x1234, 0, &p) == USBPAD_NONE, "HID of another vendor taken");
+
+    CHECK(usbdesc_choose(desc_atari, sizeof desc_atari, 0x0E6A, 0x4011, &p) == USBPAD_ATARI, "Atari: not chosen");
+    CHECK(p.iface == 0 && p.ep_in == 0x81 && p.mps_in == 8 && p.ep_out == 0 && p.hide == 0,
+          "Atari: iface %u in %#x/%u out %#x hide %#x", p.iface, p.ep_in, p.mps_in, p.ep_out, (unsigned)p.hide);
+    CHECK(usbdesc_choose(desc_atari, sizeof desc_atari, 0x1234, 0x4011, &p) == USBPAD_NONE,
+          "Atari HID of another vendor taken");
 
     CHECK(usbdesc_choose(desc_kbd, sizeof desc_kbd, VID_8BITDO, 0, &p) == USBPAD_NONE, "boot keyboard taken");
     CHECK(usbdesc_choose(desc_310a, 20, VID_8BITDO, 0, &p) == USBPAD_NONE, "truncated descriptor taken");

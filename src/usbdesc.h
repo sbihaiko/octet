@@ -15,6 +15,7 @@ enum {
     USBPAD_SWITCH,      /* Nintendo Switch Pro Controller, 057e:2009 (mapswitch.c) */
     USBPAD_XINPUT_WIRELESS, /* Xbox 360 Wireless Receiver, vendor interface ff/5d/81: its first
                                controller (mapxinput.c) */
+    USBPAD_ATARI,       /* Atari CX Wireless Controller, 0e6a:4011: HID report (mapatari.c) */
 };
 
 typedef struct {
@@ -31,7 +32,8 @@ typedef struct {
  *   2. an Xbox 360 Wireless Receiver's first controller (ff/5d/81), any vendor:
  *      the receiver has one such interface per controller, up to four;
  *   3. a Switch Pro Controller (057e:2009): its HID interface;
- *   4. on an 8BitDo, the first HID interface that is not a boot keyboard or
+ *   4. on an Atari CX Wireless Controller (0e6a:4011), its HID interface;
+ *   5. on an 8BitDo, the first HID interface that is not a boot keyboard or
  *      mouse (the 8BitDo 310a receiver also has a keyboard interface).
  * Each needs an interrupt IN endpoint. Returns the kind, USBPAD_NONE if none. */
 int usbdesc_choose(const unsigned char *cfg, int len, uint16_t vid, uint16_t pid, usbdesc_pick *out);

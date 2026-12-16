@@ -41,6 +41,9 @@ const char *usbpad_mode(const usbpad *u);     /* "DInput" or "XInput" */
 /* The 8BitDo report 1 to a DualSense state. Returns 0 if it is not one. */
 int usbpad_parse_8bitdo(const unsigned char *r, int n, pad_state *st);
 
+/* The Atari CX Wireless Controller HID report to a DualSense state. Returns 0 if it is not one. */
+int usbpad_parse_atari(const unsigned char *r, int n, pad_state *st);
+
 /* An XInput (Xbox 360) input report to a DualSense state. 0 if it is not one. */
 int usbpad_parse_xinput(const unsigned char *r, int n, pad_state *st);
 

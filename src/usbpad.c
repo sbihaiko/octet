@@ -618,7 +618,8 @@ static void switch_setup(usbpad *u)
  * failure on the way, which is tried again). */
 static usbpad *try_node(int bus, int addr, int *not_pad)
 {
-    static const char *kinds[] = { "", "8BitDo HID (DInput)", "XInput", "Switch Pro", "Xbox 360 wireless" };
+    static const char *kinds[] = { "", "8BitDo HID (DInput)", "XInput", "Switch Pro", "Xbox 360 wireless",
+                                   "Atari CX (HID)" };
     struct usb_device_descriptor dd;
     struct usb_device_info di;
     struct usb_fs_init init;
@@ -803,6 +804,7 @@ const char *usbpad_mode(const usbpad *u)
     if (!u) return "DInput";
     return u->kind == USBPAD_XINPUT || u->kind == USBPAD_XINPUT_WIRELESS ? "XInput"
            : u->kind == USBPAD_SWITCH                                   ? "Switch"
+           : u->kind == USBPAD_ATARI                                    ? "HID"
                                                                         : "DInput";
 }
 
@@ -909,6 +911,7 @@ int usbpad_poll(usbpad *u, pad_state *st)
         if (!u->ep[i].aFrames) continue;
         if (u->kind == USBPAD_XINPUT ? usbpad_parse_xinput(u->buf[i], (int)u->lenp[i][0], st)
             : u->kind == USBPAD_SWITCH ? switch_parse(u->buf[i], (int)u->lenp[i][0], &u->swcal, st)
+            : u->kind == USBPAD_ATARI ? usbpad_parse_atari(u->buf[i], (int)u->lenp[i][0], st)
                                        : usbpad_parse_8bitdo(u->buf[i], (int)u->lenp[i][0], st)) {
             if (!u->logged_first) {
                 u->logged_first = 1;
