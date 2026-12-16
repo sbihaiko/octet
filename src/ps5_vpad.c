@@ -70,6 +70,8 @@ int32_t sceUserServiceGetInitialUser(int32_t *user);
 int32_t sceUserServiceGetForegroundUser(int32_t *user);
 int32_t sceUserServiceGetLoginUserIdList(int32_t list[4]);
 int32_t sceUserServiceGetUserName(int32_t user, char *name, size_t size);
+int32_t sceUserServiceGetRegisteredUserIdList(int32_t list[16]);
+int32_t sceUserServiceLogin(int32_t user, uint64_t arg);
 int32_t scePadInit(void);
 int32_t scePadSetProcessPrivilege(int32_t privilege);
 int32_t scePadGetHandle(int32_t user, int32_t type, int32_t index);
@@ -113,6 +115,8 @@ typedef struct {
     long ps_until;              /* ms; PS is added to the frames until then (0: not held) */
     int ps_active;              /* a frame with PS went out and the release is still to be sent */
     int sys_off;                /* octet: the system removed it or it refused input ("turned off") */
+    int retry_named;            /* octet: waiting for the slot's named user to appear */
+    long retry_at;              /* ms of the next try */
 } vslot;
 
 static mbus_bind_fn g_bind;
@@ -125,6 +129,9 @@ static int32_t g_user = -1;
  * a DualSense does. -1: none yet. */
 #define OWNER_PATH "/data/octet/owner"     /* slot 0; slot n: owner.n */
 static int32_t g_owner[HOST_MAX_PADS] = { -1, -1, -1, -1 };
+/* octet: the local user name each slot's virtual pad is bound to, e.g.
+ * "Atari-1"; empty when the slot uses the usual choice. */
+static char g_want_name[HOST_MAX_PADS][48];
 
 static void owner_path(int slot, char *out, size_t size)
 {
@@ -578,6 +585,20 @@ int32_t vpad_remote_setting(int slot, uint8_t *buf, size_t size)
     return scePadVirtualDeviceGetRemoteSetting(g_slot[slot].handle, buf);
 }
 
+void vpad_set_name_user(int slot, const char *name)
+{
+    if (slot < 0 || slot >= HOST_MAX_PADS) return;
+    snprintf(g_want_name[slot], sizeof g_want_name[slot], "%s", name ? name : "");
+}
+
+int vpad_login_users(int32_t list[4])
+{
+    int i;
+
+    for (i = 0; i < 4; i++) list[i] = -1;
+    return sceUserServiceGetLoginUserIdList(list) == 0;
+}
+
 int32_t vpad_user(int slot)
 {
     if (slot < 0 || slot >= HOST_MAX_PADS || g_slot[slot].st != VP_READY) return -1;
@@ -641,6 +662,60 @@ static void start_identification(int slot)
     g_slot[slot].st = VP_PENDING;
 }
 
+static int same_user_name(const char *a, const char *b)
+{
+    const char *ea;
+
+    while (*a == ' ' || *a == '\t') a++;
+    ea = a + strlen(a);
+    while (ea > a && (ea[-1] == ' ' || ea[-1] == '\t')) ea--;
+    while (*b) {
+        if (a == ea || tolower((unsigned char)*a) != tolower((unsigned char)*b)) return 0;
+        a++;
+        b++;
+    }
+    return a == ea;
+}
+
+static int32_t user_by_name(const char *want)
+{
+    int32_t list[20] = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+                         -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
+    int32_t r;
+    int i;
+
+    r = sceUserServiceGetRegisteredUserIdList(list);
+    if (r != 0) {
+        log_line("vpad: registered user list failed: %#x", (unsigned)r);
+        return -1;
+    }
+    for (i = 0; i < 20; i++) {
+        char nm[64];
+        if (list[i] == -1 || list[i] == 0) continue;
+        if (vpad_user_name(list[i], nm, sizeof nm) && same_user_name(nm, want)) return list[i];
+    }
+    return -1;
+}
+
+static int32_t named_user_for_slot(int slot, const char *want, int quiet)
+{
+    int32_t id = user_by_name(want);
+
+    if (id == -1) {
+        if (!quiet) log_line("slot %d: user \"%s\" not found", slot, want);
+        return -1;
+    }
+    if (!signed_in(id)) {
+        int32_t lr = sceUserServiceLogin(id, 0);
+        if (!quiet)
+            log_line("slot %d: login user \"%s\" (%#x): %#x; binding anyway", slot, want,
+                     (unsigned)id, (unsigned)lr);
+    }
+    /* Binding the virtual pad to a registered local user also signs it in
+     * through LOGIN MGR, so do not require the user to be signed in first. */
+    return id;
+}
+
 static void finish_identification(long now)
 {
     vslot *v = &g_slot[g_pending];
@@ -672,7 +747,18 @@ static void finish_identification(long now)
      * other or a hexadecimal id binds it to that user instead. */
     {
         int32_t to = -1;
-        if (bind_wanted()) to = g_user = main_user();
+        if (g_want_name[slot][0]) {
+            to = named_user_for_slot(slot, g_want_name[slot], 0);
+            if (to == -1) {
+                v->st = VP_READY;
+                v->retry_named = 1;
+                v->retry_at = now + 2000;
+                log_line("slot %d: left unassigned: user \"%s\" unavailable; will retry", slot,
+                         g_want_name[slot]);
+                return;
+            }
+        }
+        else if (bind_wanted()) to = g_user = main_user();
         else if (g_owner[slot] != -1 && signed_in(g_owner[slot])) to = g_owner[slot];
         v->st = VP_READY;
         if (to == -1) {
@@ -698,6 +784,18 @@ void vpad_poll(long now)
         finish_identification(now);
         return;
     }
+    for (i = 0; i < HOST_MAX_PADS; i++)
+        if (g_slot[i].retry_named && g_slot[i].st == VP_READY && g_slot[i].dev &&
+            now >= g_slot[i].retry_at) {
+            int32_t to = named_user_for_slot(i, g_want_name[i], 1);
+            g_slot[i].retry_at = now + 2000;
+            if (to != -1) {
+                int32_t r = g_bind(g_slot[i].dev, to);
+                g_slot[i].retry_named = 0;
+                log_line("slot %d: device %#llx bound to user %#x after retry: %#x", i,
+                         (unsigned long long)g_slot[i].dev, (unsigned)to, (unsigned)r);
+            }
+        }
     for (i = 0; i < HOST_MAX_PADS; i++)
         if (g_slot[i].st == VP_QUEUED) {
             start_identification(i);

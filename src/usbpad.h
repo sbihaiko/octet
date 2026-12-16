@@ -36,6 +36,7 @@ void usbpad_close(usbpad *u);
 int  usbpad_can_rumble(const usbpad *u);
 void usbpad_rumble(usbpad *u, uint8_t large, uint8_t small);
 const char *usbpad_name(const usbpad *u);     /* the product, as the device names itself */
+const char *usbpad_port_path(const usbpad *u); /* USB ports from the root, e.g. "1,2" */
 const char *usbpad_mode(const usbpad *u);     /* "DInput" or "XInput" */
 
 /* The Hyperkin Trooper V2 can use the PS5 layout or the Atari layout

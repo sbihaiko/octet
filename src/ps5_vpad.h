@@ -54,6 +54,14 @@ int32_t vpad_remote_setting(int slot, uint8_t *buf, size_t size);
 int32_t vpad_user(int slot);
 int     vpad_user_name(int32_t user, char *out, size_t size);   /* 0 if unknown */
 
+/* octet: virtual pad `slot` is bound to the local PS5 user with this name
+ * (Atari-1, Atari-2, Atari-USBC), logging that user in if needed. */
+void vpad_set_name_user(int slot, const char *name);
+
+/* octet: the signed-in users in RetroArch's physical port order; -1 for an
+ * empty entry. 1 if the list could be read. */
+int  vpad_login_users(int32_t list[4]);
+
 /* octet: closes the kernel log, held open while running. */
 void vpad_shutdown(void);
 

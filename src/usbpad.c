@@ -41,6 +41,7 @@ struct usbpad {
     int bus, addr;
     char path[24];
     char name[64];
+    char port[24];              /* USB root paths, e.g. "1,2" */
     int kind;                   /* USBPAD_* (usbdesc.h) */
     int atari_mode;             /* Hyperkin Trooper: Atari layout instead of PS5 */
     uint8_t ep_in, ep_out;
@@ -206,6 +207,7 @@ struct x360rx {
     int fd, bus, addr;
     char path[24];
     char name[64];
+    char port[24];              /* USB root paths, e.g. "1,2" */
     int nsub;
     int gone;                           /* unplugged: freed once its last pad is closed */
     long t_alive;
@@ -639,6 +641,16 @@ static usbpad *try_node(int bus, int addr, int *not_pad)
     snprintf(u->path, sizeof u->path, "/dev/ugen%d.%d", bus, addr);
     u->fd = open(u->path, O_RDWR);
     if (u->fd < 0) goto fail;
+    {
+        struct usb_device_port_path pp;
+        memset(&pp, 0, sizeof pp);
+        if (ioctl(u->fd, USB_GET_DEV_PORT_PATH, &pp) == 0) {
+            size_t pn = 0;
+            for (i = 0; i < pp.udp_port_level && i < 32 && pn + 4 < sizeof u->port; i++)
+                pn += (size_t)snprintf(u->port + pn, sizeof u->port - pn, "%s%u", i ? "," : "",
+                                       (unsigned)pp.udp_port_no[i]);
+        }
+    }
     if (ioctl(u->fd, USB_GET_DEVICE_DESC, &dd) != 0) goto fail;
     clen = read_config(u->fd, cfg, sizeof cfg);
     u->kind = clen < 0 ? USBPAD_NONE : usbdesc_choose(cfg, clen, UGETW(dd.idVendor), UGETW(dd.idProduct), &pick);
@@ -798,6 +810,11 @@ usbpad *usbpad_open(void)
 const char *usbpad_name(const usbpad *u)
 {
     return u && u->name[0] ? u->name : "USB controller";
+}
+
+const char *usbpad_port_path(const usbpad *u)
+{
+    return u ? u->port : "";
 }
 
 int usbpad_can_atari(const usbpad *u)

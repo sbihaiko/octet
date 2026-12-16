@@ -27,6 +27,7 @@
 #include "combo.h"
 #include "config.h"
 #include "ps5_vpad.h"
+#include "remap.h"
 #include "usbpad.h"
 #include "util.h"
 #include "version.h"
@@ -49,6 +50,7 @@
                                    its XInput identity for under a second) */
 #define T_RESEND   50           /* ms: the last state is sent again at least this often */
 #define T_TURBO    60           /* ms per left/right step of the Trooper Atari turbo */
+#define T_REMAP    1000         /* ms between checks of the signed-in users for Stella.rmp */
 /* No silence timeout: the dongle only reports changes, so a pad held still is
  * silent. When the controller sleeps or switches off, the dongle enumerates
  * again as "8BitDo IDLE", which ends the open device (usbpad_poll -> -1). */
@@ -113,6 +115,27 @@ static void remote_poll(int slot, long now)
     }
 }
 
+/* The local PS5 user a controller's virtual pad is bound to by name. The
+ * Atari dongles are told apart by their USB port on HUB-Joysticks: port 2
+ * is Atati-2 (user Atari-2), port 3 is Atari-1. */
+static void want_user_for(const usbpad *p, int slot, char *out, size_t size)
+{
+    const char *pp, *last;
+
+    out[0] = 0;
+    if (usbpad_can_atari(p)) {
+        snprintf(out, size, "Atari-USBC");
+        return;
+    }
+    if (strcmp(usbpad_name(p), "Atari CX Wireless Controller") != 0) return;
+    pp = usbpad_port_path(p);
+    last = strrchr(pp, ',');
+    last = last ? last + 1 : pp;
+    if (!strcmp(last, "2")) snprintf(out, size, "Atari-2");
+    else if (!strcmp(last, "3")) snprintf(out, size, "Atari-1");
+    else snprintf(out, size, "%s", slot == 0 ? "Atari-2" : "Atari-1");
+}
+
 /* From the settings page. */
 static void set_swap(int slot, int on)
 {
@@ -140,6 +163,37 @@ static void set_atari(int slot, int on)
     usbpad_set_atari(c->pad, on);
     log_line("slot %d: %s layout for \"%s\"%s", slot, on ? "Atari" : "PS5", name,
              config_set_atari(name, on) ? "" : " (not saved)");
+}
+
+static char g_remap_last[512];
+static long g_remap_at;
+
+/* Rewrite the Stella remap by the signed-in user names, so the Atari pads
+ * stay on their players whatever order the PS5 signs the users in. */
+static void remap_update(long now)
+{
+    int32_t login[4];
+    char names[4][64];
+    const char *pnames[4];
+    char out[512];
+    int i, n;
+
+    if (g_remap_at && now - g_remap_at < T_REMAP) return;
+    g_remap_at = now;
+    if (!vpad_login_users(login)) return;
+    for (i = 0; i < 4; i++) {
+        names[i][0] = 0;
+        if (login[i] != -1 && login[i] != 0) vpad_user_name(login[i], names[i], sizeof names[i]);
+        pnames[i] = names[i];
+    }
+    n = remap_build(pnames, out, sizeof out);
+    if (n < 0 || !strcmp(out, g_remap_last)) return;
+    if (!remap_write_file(remap_stella_path(), out)) {
+        log_line("remap: could not write %s", remap_stella_path());
+        return;
+    }
+    snprintf(g_remap_last, sizeof g_remap_last, "%s", out);
+    log_line("remap: Stella users \"%s\", \"%s\", \"%s\", \"%s\"", names[0], names[1], names[2], names[3]);
 }
 
 /* What the settings page shows. */
@@ -418,7 +472,10 @@ int main(void)
             for (i = 0; i < HOST_MAX_PADS; i++) {
                 if (g_ctl[i].pad || g_ctl[i].vpad_made) continue;
                 if ((g_ctl[i].pad = usbpad_open())) {
+                    char want[32];
                     g_ctl[i].turned_off = 0;
+                    want_user_for(g_ctl[i].pad, i, want, sizeof want);
+                    vpad_set_name_user(i, want);
                     g_ctl[i].swap = config_swap(usbpad_name(g_ctl[i].pad));
                     g_ctl[i].atari = usbpad_can_atari(g_ctl[i].pad) &&
                                      config_atari(usbpad_name(g_ctl[i].pad));
@@ -450,6 +507,7 @@ int main(void)
             web_fill(w, now);
             web_poll(w, HOST_MAX_PADS, set_swap, set_atari);
         }
+        remap_update(now);
 
         /* Turned off from the console's menu (or the console dropped it): the
          * virtual pad goes away, as a DualSense disconnects. */
