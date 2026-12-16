@@ -92,7 +92,7 @@ int main(void)
     expect_usbc("atari RB", 1, 0x7f, 0x7f, 0x08, PAD_R1);
     expect_usbc("atari Select", 1, 0x7f, 0x7f, 0x10, PAD_TOUCHPAD);
     expect_usbc("atari Start", 1, 0x7f, 0x7f, 0x20, PAD_OPTIONS);
-    expect_usbc("atari down+LB", 1, 0x7f, 0xff, 0x04, PAD_DOWN | PAD_CROSS);
+    expect_usbc("atari down+LB", 1, 0x7f, 0xff, 0x04, PAD_DOWN | PAD_L1);
 
     if (usbpad_parse_atari_usbc((const unsigned char[8]){ 0x7f, 0x7f, 0x80, 0x80, 0x80, 0x80, 0, 0 },
                                 7, &st, 0)) {
