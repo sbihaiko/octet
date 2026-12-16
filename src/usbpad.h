@@ -44,6 +44,9 @@ int usbpad_parse_8bitdo(const unsigned char *r, int n, pad_state *st);
 /* The Atari CX Wireless Controller HID report to a DualSense state. Returns 0 if it is not one. */
 int usbpad_parse_atari(const unsigned char *r, int n, pad_state *st);
 
+/* The Hyperkin Trooper V2 (2e24:386a) HID report to a DualSense state. */
+int usbpad_parse_atari_usbc(const unsigned char *r, int n, pad_state *st);
+
 /* An XInput (Xbox 360) input report to a DualSense state. 0 if it is not one. */
 int usbpad_parse_xinput(const unsigned char *r, int n, pad_state *st);
 

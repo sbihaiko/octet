@@ -38,6 +38,13 @@ static const unsigned char desc_atari[] = {
     IFACE(0, 1, 0x03, 0x00, 0x00), HID, EP(0x81, 8, 10),
 };
 
+/* Hyperkin Trooper V2, from octet-probe on the console: one HID interface,
+ * 8-byte reports every 10 ms. */
+static const unsigned char desc_usbc[] = {
+    CFG(9 + 9 + 9 + 7, 1),
+    IFACE(0, 1, 0x03, 0x00, 0x00), HID, EP(0x81, 8, 10),
+};
+
 /* A boot keyboard and nothing else. */
 static const unsigned char desc_kbd[] = {
     CFG(9 + 9 + 9 + 7, 1),
@@ -112,6 +119,12 @@ static void test_choose(void)
           "Atari: iface %u in %#x/%u out %#x hide %#x", p.iface, p.ep_in, p.mps_in, p.ep_out, (unsigned)p.hide);
     CHECK(usbdesc_choose(desc_atari, sizeof desc_atari, 0x1234, 0x4011, &p) == USBPAD_NONE,
           "Atari HID of another vendor taken");
+
+    CHECK(usbdesc_choose(desc_usbc, sizeof desc_usbc, 0x2E24, 0x386A, &p) == USBPAD_ATARI_USBC,
+          "Trooper V2: not chosen");
+    CHECK(p.iface == 0 && p.ep_in == 0x81 && p.mps_in == 8 && p.ep_out == 0 && p.hide == 0,
+          "Trooper V2: iface %u in %#x/%u out %#x hide %#x", p.iface, p.ep_in, p.mps_in, p.ep_out,
+          (unsigned)p.hide);
 
     CHECK(usbdesc_choose(desc_kbd, sizeof desc_kbd, VID_8BITDO, 0, &p) == USBPAD_NONE, "boot keyboard taken");
     CHECK(usbdesc_choose(desc_310a, 20, VID_8BITDO, 0, &p) == USBPAD_NONE, "truncated descriptor taken");

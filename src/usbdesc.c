@@ -99,6 +99,9 @@ int usbdesc_choose(const unsigned char *cfg, int len, uint16_t vid, uint16_t pid
     if (vid == 0x0E6A && pid == 0x4011)
         for (i = 0; i < n; i++)
             if (is_pad_hid(&ifs[i]) && ifs[i].ep_in) return pick(ifs, n, &ifs[i], USBPAD_ATARI, out);
+    if (vid == 0x2E24 && pid == 0x386A)
+        for (i = 0; i < n; i++)
+            if (is_pad_hid(&ifs[i]) && ifs[i].ep_in) return pick(ifs, n, &ifs[i], USBPAD_ATARI_USBC, out);
     if (vid == VID_8BITDO)
         for (i = 0; i < n; i++)
             if (is_pad_hid(&ifs[i]) && ifs[i].ep_in) return pick(ifs, n, &ifs[i], USBPAD_8BITDO, out);
