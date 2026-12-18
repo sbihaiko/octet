@@ -58,6 +58,9 @@ int usbpad_parse_atari(const unsigned char *r, int n, pad_state *st);
  * atari_mode: 0 PS5 layout, 1 Atari layout (both fires and LB Cross). */
 int usbpad_parse_atari_usbc(const unsigned char *r, int n, pad_state *st, int atari_mode);
 
+/* 8BitDo M30 2.4G dongle (0ca3:0024) HID report to a DualSense state. 0 if it is not one. */
+int usbpad_parse_m30(const unsigned char *r, int n, pad_state *st);
+
 /* An XInput (Xbox 360) input report to a DualSense state. 0 if it is not one. */
 int usbpad_parse_xinput(const unsigned char *r, int n, pad_state *st);
 

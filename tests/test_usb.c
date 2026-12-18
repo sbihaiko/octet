@@ -139,6 +139,12 @@ static void test_choose(void)
           "0f0d:00c1: iface %u in %#x/%u hide %#x", p.iface, p.ep_in, p.mps_in, (unsigned)p.hide);
     CHECK(usbdesc_choose(desc_pro, sizeof desc_pro, 0x0F0D, 0x00C2, &p) == USBPAD_NONE,
           "0f0d:00c2 taken as a Pro Controller");
+    CHECK(usbdesc_choose(desc_atari, sizeof desc_atari, 0x0CA3, 0x0024, &p) == USBPAD_M30,
+          "M30 2.4G dongle: not chosen");
+    CHECK(p.iface == 0 && p.ep_in == 0x81 && p.mps_in == 8 && p.hide == 0,
+          "M30: iface %u in %#x/%u hide %#x", p.iface, p.ep_in, p.mps_in, (unsigned)p.hide);
+    CHECK(usbdesc_choose(desc_atari, sizeof desc_atari, 0x0CA3, 0x0025, &p) == USBPAD_NONE,
+          "0ca3:0025 taken as an M30");
 
     CHECK(usbdesc_choose(desc_kbd, sizeof desc_kbd, VID_8BITDO, 0, &p) == USBPAD_NONE, "boot keyboard taken");
     CHECK(usbdesc_choose(desc_310a, 20, VID_8BITDO, 0, &p) == USBPAD_NONE, "truncated descriptor taken");

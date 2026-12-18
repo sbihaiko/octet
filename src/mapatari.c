@@ -1,5 +1,7 @@
 #include "usbpad.h"
 
+#include <stddef.h>
+
 /* Atari CX Wireless Controller (0e6a:4011), from its HID report descriptor
  * and reports captured on macOS while moving the joystick and pressing fire:
  *   [0] bit 0: fire  [1] 0x00  [2] X  [3] Y  [4..7] unused/status
@@ -48,5 +50,34 @@ int usbpad_parse_atari_usbc(const unsigned char *r, int n, pad_state *st, int at
     else if (r[0] >= 0xc0) st->buttons |= PAD_RIGHT;
     if (r[1] <= 0x40) st->buttons |= PAD_UP;
     else if (r[1] >= 0xc0) st->buttons |= PAD_DOWN;
+    return 1;
+}
+
+/* 8BitDo M30 2.4G dongle (0ca3:0024), from reports captured on macOS:
+ *   [0] 01  [1..2] 7f  [3] X  [4] Y (7f centre, 00 left/up, ff right/down)
+ *   [5] low nibble: hat (f none)  bits 4-7: buttons 1-4
+ *   [6] bits 0-5: buttons 5-10  bits 6-7: vendor  [7] vendor
+ *   Buttons: 1 Y, 2 B, 3 A, 4 X, 5 Z, 6 C, 7 L, 8 R, 9 Mode, 10 Start.
+ * The d-pad is on the X and Y axes, not the hat. */
+int usbpad_parse_m30(const unsigned char *r, int n, pad_state *st)
+{
+    static const struct { uint16_t bit; uint32_t pad; } map[] = {
+        { 1u << 0, PAD_L2 },       { 1u << 1, PAD_CIRCLE }, { 1u << 2, PAD_CROSS },
+        { 1u << 3, PAD_TRIANGLE }, { 1u << 4, PAD_R2 },     { 1u << 5, PAD_SQUARE },
+        { 1u << 6, PAD_L1 },       { 1u << 7, PAD_R1 },     { 1u << 8, PAD_PS },
+        { 1u << 9, PAD_OPTIONS },
+    };
+    unsigned bt;
+    size_t i;
+
+    if (n < 8 || r[0] != 0x01) return 0;
+    pad_state_reset(st);
+    bt = ((unsigned)r[5] >> 4 & 0x0f) | ((unsigned)r[6] & 0x3f) << 4;
+    for (i = 0; i < sizeof map / sizeof map[0]; i++)
+        if (bt & map[i].bit) st->buttons |= map[i].pad;
+    if (r[3] <= 0x40) st->buttons |= PAD_LEFT;
+    else if (r[3] >= 0xc0) st->buttons |= PAD_RIGHT;
+    if (r[4] <= 0x40) st->buttons |= PAD_UP;
+    else if (r[4] >= 0xc0) st->buttons |= PAD_DOWN;
     return 1;
 }

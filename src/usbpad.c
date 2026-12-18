@@ -840,7 +840,7 @@ const char *usbpad_mode(const usbpad *u)
     return u->kind == USBPAD_XINPUT || u->kind == USBPAD_XINPUT_WIRELESS ? "XInput"
            : u->kind == USBPAD_SWITCH                                   ? "Switch"
            : u->kind == USBPAD_ATARI || u->kind == USBPAD_ATARI_USBC    ? "HID"
-           : u->kind == USBPAD_PRO_HID                                  ? "HID"
+           : u->kind == USBPAD_PRO_HID || u->kind == USBPAD_M30             ? "HID"
                                                                         : "DInput";
 }
 
@@ -950,6 +950,7 @@ int usbpad_poll(usbpad *u, pad_state *st)
             : u->kind == USBPAD_ATARI ? usbpad_parse_atari(u->buf[i], (int)u->lenp[i][0], st)
             : u->kind == USBPAD_ATARI_USBC ? usbpad_parse_atari_usbc(u->buf[i], (int)u->lenp[i][0], st, u->atari_mode)
             : u->kind == USBPAD_PRO_HID ? switch_hid_parse(u->buf[i], (int)u->lenp[i][0], st)
+            : u->kind == USBPAD_M30 ? usbpad_parse_m30(u->buf[i], (int)u->lenp[i][0], st)
             : u->view_touchpad ? usbpad_parse_8bitdo_ultimate(u->buf[i], (int)u->lenp[i][0], st)
                                        : usbpad_parse_8bitdo(u->buf[i], (int)u->lenp[i][0], st)) {
             /* octet: on the Ultimate 2C in XInput the View button (-) is the

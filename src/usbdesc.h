@@ -18,6 +18,7 @@ enum {
     USBPAD_ATARI,       /* Atari CX Wireless Controller, 0e6a:4011: HID report (mapatari.c) */
     USBPAD_ATARI_USBC,  /* Hyperkin Trooper V2, 2e24:386a: HID report (mapatari.c) */
     USBPAD_PRO_HID,     /* third-party Switch Pro Controller, 0f0d:00c1: HID gamepad report (mapswitch.c) */
+    USBPAD_M30,         /* 8BitDo M30 2.4G dongle, 0ca3:0024: HID gamepad report (mapatari.c) */
 };
 
 typedef struct {
@@ -35,8 +36,8 @@ typedef struct {
  *      the receiver has one such interface per controller, up to four;
  *   3. a Switch Pro Controller (057e:2009): its HID interface;
  *   4. on an Atari CX Wireless Controller (0e6a:4011), a Hyperkin Trooper
- *      V2 (2e24:386a) or a third-party Switch Pro Controller (0f0d:00c1),
- *      its HID interface;
+ *      V2 (2e24:386a), the 8BitDo M30 2.4G dongle (0ca3:0024) or a
+ *      third-party Switch Pro Controller (0f0d:00c1), its HID interface;
  *   5. on an 8BitDo, the first HID interface that is not a boot keyboard or
  *      mouse (the 8BitDo 310a receiver also has a keyboard interface).
  * Each needs an interrupt IN endpoint. Returns the kind, USBPAD_NONE if none. */

@@ -105,6 +105,9 @@ int usbdesc_choose(const unsigned char *cfg, int len, uint16_t vid, uint16_t pid
     if (vid == 0x0F0D && pid == 0x00C1)
         for (i = 0; i < n; i++)
             if (is_pad_hid(&ifs[i]) && ifs[i].ep_in) return pick(ifs, n, &ifs[i], USBPAD_PRO_HID, out);
+    if (vid == 0x0CA3 && pid == 0x0024)
+        for (i = 0; i < n; i++)
+            if (is_pad_hid(&ifs[i]) && ifs[i].ep_in) return pick(ifs, n, &ifs[i], USBPAD_M30, out);
     if (vid == VID_8BITDO)
         for (i = 0; i < n; i++)
             if (is_pad_hid(&ifs[i]) && ifs[i].ep_in) return pick(ifs, n, &ifs[i], USBPAD_8BITDO, out);
