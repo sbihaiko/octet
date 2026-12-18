@@ -44,6 +44,7 @@ struct usbpad {
     char port[24];              /* USB root paths, e.g. "1,2" */
     int kind;                   /* USBPAD_* (usbdesc.h) */
     int atari_mode;             /* Hyperkin Trooper: Atari layout instead of PS5 */
+    int view_touchpad;          /* Ultimate 2C: View taps the touchpad (no Create) */
     uint8_t ep_in, ep_out;
     uint16_t mps, mps_out;
     struct usb_fs_endpoint ep[N_RD + 1];
@@ -675,6 +676,7 @@ static usbpad *try_node(int bus, int addr, int *not_pad)
             snprintf(u->name, sizeof u->name, "%s", UGETW(dd.idVendor) == VID_8BITDO ? "8BitDo" : "USB controller");
     }
 
+    u->view_touchpad = strstr(u->name, "Ultimate 2C") != NULL;
     /* An Xbox 360 receiver stays open in here; its controllers become pads
      * as they join (usbpad_open). */
     if (u->kind == USBPAD_XINPUT_WIRELESS) {
@@ -949,6 +951,10 @@ int usbpad_poll(usbpad *u, pad_state *st)
             : u->kind == USBPAD_ATARI_USBC ? usbpad_parse_atari_usbc(u->buf[i], (int)u->lenp[i][0], st, u->atari_mode)
             : u->kind == USBPAD_PRO_HID ? switch_hid_parse(u->buf[i], (int)u->lenp[i][0], st)
                                        : usbpad_parse_8bitdo(u->buf[i], (int)u->lenp[i][0], st)) {
+            /* octet: on the Ultimate 2C the View button (-) is the touchpad
+             * tap; the console has no Create button from it. */
+            if (u->view_touchpad && (st->buttons & PAD_CREATE))
+                st->buttons = (st->buttons & ~PAD_CREATE) | PAD_TOUCHPAD;
             if (!u->logged_first) {
                 u->logged_first = 1;
                 log_line("usb: first controller report");
