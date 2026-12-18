@@ -327,3 +327,13 @@ GPL-3.0-or-later. See [LICENSE](LICENSE).
 
 No Sony code, keys or firmware are part of this project. octet does not jailbreak anything: it needs a console
 that already runs a payload loader.
+
+## Fork and companion payload
+
+This repository is the **sbihaiko fork** of [sub0x00001/octet](https://github.com/sub0x00001/octet). The fork adds
+controller maps (8BitDo M30 2.4G, Switch HID pads, the Atari pads and named PS5 user binding) on top of the
+upstream octet.
+
+[PoorDS4](https://github.com/ItsBlurf/PoorDS4) is a separate payload on the same console. It forwards DualShock 4
+input to the running app. octet does not handle a DS4: it turns supported USB pads into virtual DualSense pads.
+Both payloads start from the autoload list and do not depend on each other.

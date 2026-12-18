@@ -39,6 +39,7 @@ const char *usbpad_name(const usbpad *u);     /* the product, as the device name
 const char *usbpad_port_path(const usbpad *u); /* USB ports from the root, e.g. "1,2" */
 const char *usbpad_mode(const usbpad *u);     /* "DInput" or "XInput" */
 int  usbpad_is_pro_hid(const usbpad *u);      /* 0f0d:00c1 Switch HID pad */
+int  usbpad_is_m30_xinput(const usbpad *u);   /* 8BitDo M30 2.4G dongle in XInput */
 
 /* The Hyperkin Trooper V2 can use the PS5 layout or the Atari layout
  * (config.h "atari"). */

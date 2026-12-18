@@ -837,6 +837,11 @@ int usbpad_is_pro_hid(const usbpad *u)
     return u && u->kind == USBPAD_PRO_HID;
 }
 
+int usbpad_is_m30_xinput(const usbpad *u)
+{
+    return u && u->m30_xinput;
+}
+
 const char *usbpad_mode(const usbpad *u)
 {
     if (!u) return "DInput";

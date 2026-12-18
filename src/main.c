@@ -136,6 +136,15 @@ static void want_user_for(const usbpad *p, int slot, char *out, size_t size)
         else snprintf(out, size, "Nitendinho");
         return;
     }
+    /* The two 8BitDo M30 2.4G dongles both report "Controller" in XInput
+     * (and "6B controller" in DInput). Port 1,1,1 is the white one, bound to
+     * SegaSaturn; port 1,1,2 is the black one, bound to SegaGenesis. */
+    if (usbpad_is_m30_xinput(p) || strcmp(usbpad_name(p), "6B controller") == 0) {
+        pp = usbpad_port_path(p);
+        if (strcmp(pp, "1,1,1") == 0) snprintf(out, size, "SegaSaturn");
+        else if (strcmp(pp, "1,1,2") == 0) snprintf(out, size, "SegaGenesis");
+        return;
+    }
     if (strcmp(usbpad_name(p), "Atari CX Wireless Controller") != 0) return;
     pp = usbpad_port_path(p);
     last = strrchr(pp, ',');
@@ -500,9 +509,10 @@ int main(void)
                     combo_reset(&g_ctl[i].combo);
                     g_ctl[i].user_at = -10000;
                     g_ctl[i].rumbling = 0;
-                    log_line("slot %d: %s%s%s", i, usbpad_name(g_ctl[i].pad),
+                    log_line("slot %d: %s%s%s (port %s)", i, usbpad_name(g_ctl[i].pad),
                              g_ctl[i].swap ? ", A/B and X/Y swapped" : "",
-                             g_ctl[i].atari ? ", Atari layout" : "");
+                             g_ctl[i].atari ? ", Atari layout" : "",
+                             usbpad_port_path(g_ctl[i].pad));
                 }
                 break;
             }
