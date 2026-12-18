@@ -587,6 +587,7 @@ int32_t vpad_remote_setting(int slot, uint8_t *buf, size_t size)
 }
 
 static int32_t user_by_name(const char *want);
+static void login_named_user(int slot, const char *want, int32_t id, const char *when);
 
 void vpad_set_name_user(int slot, const char *name)
 {
@@ -597,11 +598,7 @@ void vpad_set_name_user(int slot, const char *name)
      * before it asks who is using the new pad. */
     if (g_want_name[slot][0]) {
         int32_t id = user_by_name(g_want_name[slot]);
-        if (id != -1 && !signed_in(id)) {
-            int32_t lr = sceUserServiceLogin(id, 0);
-            log_line("slot %d: pre-login user \"%s\" (%#x): %#x", slot, g_want_name[slot],
-                     (unsigned)id, (unsigned)lr);
-        }
+        if (id != -1 && !signed_in(id)) login_named_user(slot, g_want_name[slot], id, "pre-login");
     }
 }
 
@@ -754,6 +751,64 @@ static int32_t user_by_name(const char *want)
     return -1;
 }
 
+/* octet: whether a signed-in user is still needed by a live slot: either a
+ * slot's pad is bound to it, or a live slot wants that user by name. */
+static int user_protected(int32_t id)
+{
+    int i;
+
+    for (i = 0; i < HOST_MAX_PADS; i++) {
+        if (g_slot[i].st == VP_FREE) continue;
+        if (g_owner[i] == id) return 1;
+        if (g_want_name[i][0] && user_by_name(g_want_name[i]) == id) return 1;
+    }
+    return 0;
+}
+
+/* octet: the PS5 signs in at most four users. The initial user and the
+ * foreground user go last. Returns a signed-in user that can be signed
+ * out to make room for another one, or -1. */
+static int32_t room_candidate(void)
+{
+    int32_t login[4] = { -1, -1, -1, -1 }, init = -1, fore = -1;
+    int i, full = 1;
+
+    if (sceUserServiceGetLoginUserIdList(login) != 0) return -1;
+    for (i = 0; i < 4; i++) if (login[i] == -1) full = 0;
+    if (!full) return -1;
+    if (sceUserServiceGetInitialUser(&init) != 0) init = -1;
+    if (sceUserServiceGetForegroundUser(&fore) != 0) fore = -1;
+    for (i = 0; i < 4; i++) {
+        int32_t id = login[i];
+        if (id == -1 || id == 0 || id == init || id == fore) continue;
+        if (!user_protected(id)) return id;
+    }
+    for (i = 0; i < 4; i++) {
+        int32_t id = login[i];
+        if (id == -1 || id == 0 || id == init) continue;
+        if (!user_protected(id)) return id;
+    }
+    for (i = 0; i < 4; i++) {
+        int32_t id = login[i];
+        if (id == -1 || id == 0) continue;
+        if (!user_protected(id)) return id;
+    }
+    return -1;
+}
+
+static void login_named_user(int slot, const char *want, int32_t id, const char *when)
+{
+    int32_t lr, cand = room_candidate();
+
+    if (cand != -1) {
+        lr = sceUserServiceLogout(cand);
+        log_line("slot %d: %s: logout user %#x to make room for \"%s\": %#x", slot, when,
+                 (unsigned)cand, want, (unsigned)lr);
+    }
+    lr = sceUserServiceLogin(id, 0);
+    log_line("slot %d: %s user \"%s\" (%#x): %#x", slot, when, want, (unsigned)id, (unsigned)lr);
+}
+
 static int32_t named_user_for_slot(int slot, const char *want, int quiet)
 {
     int32_t id = user_by_name(want);
@@ -763,10 +818,8 @@ static int32_t named_user_for_slot(int slot, const char *want, int quiet)
         return -1;
     }
     if (!signed_in(id)) {
-        int32_t lr = sceUserServiceLogin(id, 0);
-        if (!quiet)
-            log_line("slot %d: login user \"%s\" (%#x): %#x; binding anyway", slot, want,
-                     (unsigned)id, (unsigned)lr);
+        login_named_user(slot, want, id, "login");
+        if (!quiet) log_line("slot %d: binding anyway", slot);
     }
     /* Binding the virtual pad to a registered local user also signs it in
      * through LOGIN MGR, so do not require the user to be signed in first. */
