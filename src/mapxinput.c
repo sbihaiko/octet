@@ -73,6 +73,15 @@ int usbpad_parse_xinput_m30(const unsigned char *r, int n, pad_state *st)
     if (bt & (1u << 15)) st->buttons |= PAD_L2;       /* Y */
     if (r[4] > 24) st->buttons |= PAD_R1;             /* R (LT) */
     if (r[5] > 24) st->buttons |= PAD_SQUARE;         /* C (RT) */
+    /* The dongle reports the d-pad as the left stick. */
+    if (n >= 10) {
+        int16_t lx = (int16_t)((unsigned)r[6] | (unsigned)r[7] << 8);
+        int16_t ly = (int16_t)((unsigned)r[8] | (unsigned)r[9] << 8);
+        if (lx < -16384) st->buttons |= PAD_LEFT;
+        else if (lx > 16384) st->buttons |= PAD_RIGHT;
+        if (ly > 16384) st->buttons |= PAD_UP;
+        else if (ly < -16384) st->buttons |= PAD_DOWN;
+    }
     return 1;
 }
 

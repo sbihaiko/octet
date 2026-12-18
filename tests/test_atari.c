@@ -106,6 +106,10 @@ int main(void)
             { "M30X B",     { 0x00, 0x14, 0x00, 0x20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, PAD_CIRCLE },
             { "M30X X",     { 0x00, 0x14, 0x00, 0x40, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, PAD_TRIANGLE },
             { "M30X Y",     { 0x00, 0x14, 0x00, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, PAD_L2 },
+            { "M30X stick left",  { 0x00, 0x14, 0, 0, 0, 0, 0x00, 0x80, 0, 0, 0, 0, 0, 0 }, PAD_LEFT },
+            { "M30X stick right", { 0x00, 0x14, 0, 0, 0, 0, 0xff, 0x7f, 0, 0, 0, 0, 0, 0 }, PAD_RIGHT },
+            { "M30X stick up",    { 0x00, 0x14, 0, 0, 0, 0, 0, 0, 0xff, 0x7f, 0, 0, 0, 0 }, PAD_UP },
+            { "M30X stick down",  { 0x00, 0x14, 0, 0, 0, 0, 0, 0, 0x00, 0x80, 0, 0, 0, 0 }, PAD_DOWN },
         };
         unsigned i;
         for (i = 0; i < sizeof x / sizeof x[0]; i++) {
