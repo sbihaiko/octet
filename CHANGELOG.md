@@ -1,6 +1,9 @@
 # Changelog
 
 ## 2.2.0
+- **8BitDo M30 2.4G Wireless** (`0ca3:0024`): octet reads its 8-byte HID report and drives a virtual DualSense from
+  it. Mapping: A Cross, B Circle, C Square, X Triangle, Y L2, Z R2, L L1, R R1, Start PS, Mode taps the touchpad,
+  d-pad by position.
 - **Switch HID pads `0f0d:00c1`** (HORIPAD and third-party dongles named "Pro Controller"): octet reads their
   8-byte HID report and drives a virtual DualSense from it. Tested with two dongles at the same time. Mapping:
   B Square, A Circle, Y Cross, X Triangle, Select Options, Start PS, Capture touchpad; sticks and hat by

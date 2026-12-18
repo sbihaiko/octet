@@ -11,6 +11,7 @@ once, next to your own DualSense:
 - the **Xbox 360 Wireless Gaming Receiver**, with up to **four Xbox 360 controllers on one receiver**, the **Xbox
   360 Wireless Racing Wheel** included;
 - the **8BitDo Ultimate 2C Wireless** on its 2.4G dongle (DInput and XInput modes);
+- the **8BitDo M30 2.4G Wireless** on its 2.4G dongle;
 - **wired XInput (Xbox 360) controllers** and the **Switch Pro Controller** on a USB cable.
 
 Adapters, receivers and pads can be mixed: say a receiver with two controllers and an adapter with a third. Vibration
@@ -38,6 +39,7 @@ Everything below was tested on firmware **13.60**.
 | [8BitDo USB Wireless Adapter 2](#through-the-8bitdo-usb-wireless-adapter-2) | 1 Bluetooth controller | ✅ PlayStation pads (XInput), Switch-type pads (Switch mode) | ✅ tested |
 | [Xbox 360 Wireless Gaming Receiver](#xbox-360-wireless-receiver) (Microsoft or clone) | up to **4** Xbox 360 controllers or Racing Wheels | ✅ | ✅ tested with 4 at once |
 | [8BitDo Ultimate 2C 2.4G dongle](#8bitdo-ultimate-2c-wireless-on-its-own-dongle) | 1 | ✅ in XInput mode | ✅ tested |
+| [8BitDo M30 2.4G dongle](#8bitdo-m30-24g-wireless-on-its-dongle) | 1 | — | ✅ tested |
 | Wired Xbox 360 / XInput controller | 1 | ✅ | ✅ tested (the 2C on its cable) |
 | Switch Pro Controller on its cable | 1 | ✅ HD Rumble | ✅ tested |
 | Mayflash MAGIC-S Pro2 (XInput) | 1 pad | as wired XInput | reported working with an Xbox 360 pad; not with the Racing Wheel (the adapter drops its reports) |
@@ -75,6 +77,15 @@ not supported directly; it works through the USB Wireless Adapter 2.
 
 The Ultimate 2C's **Star** and **Mapping** buttons never reach the console, in either mode: the controller keeps
 them for its own turbo and mapping settings.
+
+### 8BitDo M30 2.4G Wireless on its dongle
+
+| Connection | Result |
+|---|---|
+| 2.4G dongle (`0ca3:0024`, "6B controller") | ✅ buttons and d-pad; no vibration |
+
+Mapping, by the owner's request: **A** Cross, **B** Circle, **C** Square, **X** Triangle, **Y** L2, **Z** R2,
+**L** L1, **R** R1, **Start** PS, **Mode** taps the touchpad, d-pad by position.
 
 ### Xbox 360 Wireless Receiver
 
