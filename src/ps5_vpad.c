@@ -586,13 +586,24 @@ int32_t vpad_remote_setting(int slot, uint8_t *buf, size_t size)
     return scePadVirtualDeviceGetRemoteSetting(g_slot[slot].handle, buf);
 }
 
+static int32_t user_by_name(const char *want);
+
 void vpad_set_name_user(int slot, const char *name)
 {
     if (slot < 0 || slot >= HOST_MAX_PADS) return;
     snprintf(g_want_name[slot], sizeof g_want_name[slot], "%s", name ? name : "");
+    /* octet: sign the named user in as soon as the controller shows up,
+     * before its virtual pad is added: the console then knows the user
+     * before it asks who is using the new pad. */
+    if (g_want_name[slot][0]) {
+        int32_t id = user_by_name(g_want_name[slot]);
+        if (id != -1 && !signed_in(id)) {
+            int32_t lr = sceUserServiceLogin(id, 0);
+            log_line("slot %d: pre-login user \"%s\" (%#x): %#x", slot, g_want_name[slot],
+                     (unsigned)id, (unsigned)lr);
+        }
+    }
 }
-
-static int32_t user_by_name(const char *want);
 
 /* octet: a controller left and its virtual pad is gone. Sign out the named
  * PS5 user that pad was bound to, so it does not hold one of the four
@@ -769,7 +780,8 @@ static void finish_identification(long now)
     int32_t r;
 
     if (g_matches == 0 && now - g_t_add < T_IDENTIFY) return;
-    if (g_matches == 1 && now - g_t_match < T_AMBIGUITY && now - g_t_add < T_IDENTIFY) return;
+    if (g_matches == 1 && !g_want_name[slot][0] && now - g_t_match < T_AMBIGUITY &&
+        now - g_t_add < T_IDENTIFY) return;
 
     g_pending = -1;
     if (g_matches != 1) {
