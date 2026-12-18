@@ -218,8 +218,8 @@ static void test_hid_pro(void)
     CHECK(switch_hid_parse(r, 8, &st), "neutral report rejected");
     CHECK(st.buttons == 0 && st.lx == 128 && st.ly == 128 && st.rx == 128 && st.ry == 128, "neutral state");
 
-    r[0] = 0x01; switch_hid_parse(r, 8, &st); CHECK(st.buttons == PAD_CIRCLE, "B is circle (%#x)", st.buttons);
-    r[0] = 0x02; switch_hid_parse(r, 8, &st); CHECK(st.buttons == PAD_SQUARE, "A is square (%#x)", st.buttons);
+    r[0] = 0x01; switch_hid_parse(r, 8, &st); CHECK(st.buttons == PAD_SQUARE, "B is square (%#x)", st.buttons);
+    r[0] = 0x02; switch_hid_parse(r, 8, &st); CHECK(st.buttons == PAD_CIRCLE, "A is circle (%#x)", st.buttons);
     r[0] = 0x04; switch_hid_parse(r, 8, &st); CHECK(st.buttons == PAD_CROSS, "Y is cross (%#x)", st.buttons);
     r[0] = 0x08; switch_hid_parse(r, 8, &st); CHECK(st.buttons == PAD_TRIANGLE, "X is triangle (%#x)", st.buttons);
     r[0] = 0x10; switch_hid_parse(r, 8, &st); CHECK(st.buttons == PAD_L1, "L1 (%#x)", st.buttons);
