@@ -1,6 +1,10 @@
 # Changelog
 
 ## 2.2.0
+- **Switch HID pads `0f0d:00c1`** (HORIPAD and third-party dongles named "Pro Controller"): octet reads their
+  8-byte HID report and drives a virtual DualSense from it. Tested with two dongles at the same time. Mapping:
+  B Square, A Circle, Y Cross, X Triangle, Select Options, Start PS, Capture touchpad; sticks and hat by
+  position, L2 and R2 digital.
 - **Up to four controllers on one Xbox 360 Wireless Receiver** (issue #10): each controller paired with it becomes a
   DualSense of its own, in a slot of its own, and lights the quarter of its place on the receiver (1 to 4). Until
   now only the first was read and the others kept blinking. The receiver stays open while plugged in and takes no

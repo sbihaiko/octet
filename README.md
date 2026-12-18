@@ -41,9 +41,14 @@ Everything below was tested on firmware **13.60**.
 | Wired Xbox 360 / XInput controller | 1 | ✅ | ✅ tested (the 2C on its cable) |
 | Switch Pro Controller on its cable | 1 | ✅ HD Rumble | ✅ tested |
 | Mayflash MAGIC-S Pro2 (XInput) | 1 pad | as wired XInput | reported working with an Xbox 360 pad; not with the Racing Wheel (the adapter drops its reports) |
+| Switch HID pad, third-party dongle (`0f0d:00c1`, "Pro Controller") | 1 | — | ✅ tested (two dongles at once; buttons and sticks) |
 
 octet drives four controllers in all, whatever they come through: each controller takes a slot when it connects and
 frees it when it leaves. An adapter or receiver with no controller on it takes none.
+
+The `0f0d:00c1` pad sends an 8-byte Switch-style HID report. octet maps it by the owner's request: **B** Square,
+**A** Circle, **Y** Cross, **X** Triangle, **Select** Options, **Start** PS (Home is PS too), Capture as the
+touchpad, and the sticks and hat by position. L2 and R2 are digital (255 or 0).
 
 ### Through the 8BitDo USB Wireless Adapter 2
 
