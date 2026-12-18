@@ -127,6 +127,15 @@ static void want_user_for(const usbpad *p, int slot, char *out, size_t size)
         snprintf(out, size, "Atari-USBC");
         return;
     }
+    if (usbpad_is_pro_hid(p)) {
+        /* The two 0f0d:00c1 dongles report different product names; the
+         * beige one (Pro Controller) is Nitendinho, the black one
+         * (Pro?Controller) is MasterSystem. */
+        const char *nm = usbpad_name(p);
+        if (strcmp(nm, "Pro?Controller") == 0) snprintf(out, size, "MasterSystem");
+        else snprintf(out, size, "Nitendinho");
+        return;
+    }
     if (strcmp(usbpad_name(p), "Atari CX Wireless Controller") != 0) return;
     pp = usbpad_port_path(p);
     last = strrchr(pp, ',');
