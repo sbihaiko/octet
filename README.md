@@ -66,8 +66,8 @@ controller with it, switch the controller on: nothing to set on the adapter.
 
 | Connection | Result |
 |---|---|
-| 2.4G dongle, DInput mode (`2dc8:301c`) | ✅ all buttons, L4/R4 as the touchpad click; no vibration (the controller only rumbles in XInput) |
-| 2.4G dongle, XInput mode (`2dc8:310a`) | ✅ all buttons, **vibration** in PS4 games, View + Menu as the touchpad (the controller sends no L4/R4 in this mode) |
+| 2.4G dongle, DInput mode (`2dc8:301c`) | ✅ all buttons, L4 is Create, R4 is PS, View taps the touchpad; no vibration (the controller only rumbles in XInput) |
+| 2.4G dongle, XInput mode (`2dc8:310a`) | ✅ all buttons, **vibration** in PS4 games, View taps the touchpad, Menu is Options (the controller sends no L4/R4 in this mode) |
 | USB cable (`2dc8:310a`, XInput) | ✅ as XInput mode above |
 
 The 8BitDo Ultimate 2C **Bluetooth** Controller (the Switch edition, without a dongle) is a different product and is
@@ -186,10 +186,11 @@ The controller keeps the last mode chosen. With the controller on:
 |---|---|
 | A / B / X / Y (Xbox layout) | ✕ / ○ / □ / △ (by position) |
 | LB / RB / LT / RT | L1 / R1 / L2 / R2 (analog) |
-| View / Menu (Back / Start, - / +) | Create / Options |
+| View / Menu (Back / Start, - / +) | touchpad click (on the Ultimate 2C) / Options |
 | Home / Guide | PS |
 | L3 / R3 | L3 / R3 |
-| Ultimate 2C L4 / R4 (DInput), DualSense touchpad (adapter, DInput) | touchpad click |
+| Ultimate 2C L4 / R4 (DInput) | Create / PS |
+| DualSense touchpad (adapter, DInput) | touchpad click |
 | View + Menu pressed together, on XInput controllers | touchpad click |
 | Switch Pro (and the adapter's Switch mode): B / A / Y / X, L / R, ZL / ZR, - / +, Home, Capture | ✕ / ○ / □ / △ (by position), L1 / R1, L2 / R2, Create / Options, PS, touchpad click |
 
