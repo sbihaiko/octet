@@ -58,14 +58,15 @@ int usbpad_parse_atari_usbc(const unsigned char *r, int n, pad_state *st, int at
  *   [5] low nibble: hat (f none)  bits 4-7: buttons 1-4
  *   [6] bits 0-5: buttons 5-10  bits 6-7: vendor  [7] vendor
  *   Buttons: 1 Y, 2 B, 3 A, 4 X, 5 Z, 6 C, 7 L, 8 R, 9 Mode, 10 Start.
+ * Mode is Options; Start is PS (the owner's choice).
  * The d-pad is on the X and Y axes, not the hat. */
 int usbpad_parse_m30(const unsigned char *r, int n, pad_state *st)
 {
     static const struct { uint16_t bit; uint32_t pad; } map[] = {
         { 1u << 0, PAD_L2 },       { 1u << 1, PAD_CIRCLE }, { 1u << 2, PAD_CROSS },
         { 1u << 3, PAD_TRIANGLE }, { 1u << 4, PAD_R2 },     { 1u << 5, PAD_SQUARE },
-        { 1u << 6, PAD_L1 },       { 1u << 7, PAD_R1 },     { 1u << 8, PAD_PS },
-        { 1u << 9, PAD_OPTIONS },
+        { 1u << 6, PAD_L1 },       { 1u << 7, PAD_R1 },     { 1u << 8, PAD_OPTIONS },
+        { 1u << 9, PAD_PS },
     };
     unsigned bt;
     size_t i;
