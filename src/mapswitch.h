@@ -16,14 +16,23 @@
 
 #include <stdint.h>
 
-/* Stick calibration, learnt as the pad is used: the centre from the first
- * report (sticks at rest), the reach from the furthest seen, at least
- * SWITCH_STICK_REACH. */
-#define SWITCH_STICK_REACH 1500
+/* Stick calibration, learnt as the pad is used. The centre is taken from the
+ * first reports in which all four sticks hold still: the 8BitDo Pro 3 as a
+ * Pro Controller sends junk reports right after the handshake (the first one
+ * has both sticks at the corners, 0 and 4095), so the first report alone is
+ * no centre. If the sticks never hold still (a pad handled from the start),
+ * the middle of the range (2048) is the centre. The reach is the furthest
+ * seen once the centre is set, at least SWITCH_STICK_REACH. */
+#define SWITCH_STICK_REACH  1500
+#define SWITCH_STICK_STILL  64      /* counts a stick may move between two reports and count as held */
+#define SWITCH_STICK_HELD   3       /* reports in a row within SWITCH_STICK_STILL that fix the centre */
+#define SWITCH_STICK_GIVEUP 600     /* reports without that run: the centre stays 2048 (about 10 s) */
 
 typedef struct {
     int set;
     int centre[4], reach[4];        /* lx ly rx ry */
+    int have, still, samples;       /* centre not set yet: one sample seen, held reports in a row, reports seen */
+    int cand[4];                    /* the last sample: to see whether the sticks hold still */
 } switch_sticks;
 
 void switch_sticks_reset(switch_sticks *c);

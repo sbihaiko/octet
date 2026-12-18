@@ -8,19 +8,35 @@ void switch_sticks_reset(switch_sticks *c)
     int i;
 
     c->set = 0;
+    c->have = 0;
+    c->still = 0;
+    c->samples = 0;
     for (i = 0; i < 4; i++) {
         c->centre[i] = 2048;
         c->reach[i] = SWITCH_STICK_REACH;
+        c->cand[i] = 2048;
     }
 }
 
+static int held_still(const switch_sticks *c, const int v[4])
+{
+    int i;
+
+    for (i = 0; i < 4; i++) {
+        int d = v[i] - c->cand[i];
+        if (d > SWITCH_STICK_STILL || d < -SWITCH_STICK_STILL) return 0;
+    }
+    return 1;
+}
+
 /* A 12-bit stick value to 0..255, 128 at the centre. `up` flips it (the
- * DualSense's y grows downwards). */
+ * DualSense's y grows downwards). The reach learns only from the moment the
+ * centre is set: a junk report before that must not shrink the travel. */
 static uint8_t axis(switch_sticks *c, int i, int v, int up)
 {
     int d = up ? c->centre[i] - v : v - c->centre[i], a = d < 0 ? -d : d, out;
 
-    if (a > c->reach[i]) c->reach[i] = a;
+    if (c->set && a > c->reach[i]) c->reach[i] = a;
     out = d < 0 ? 128 - (a * 128 + c->reach[i] / 2) / c->reach[i] : 128 + (a * 127 + c->reach[i] / 2) / c->reach[i];
     return (uint8_t)(out < 0 ? 0 : out > 255 ? 255 : out);
 }
@@ -43,8 +59,17 @@ int switch_parse(const unsigned char *r, int n, switch_sticks *cal, pad_state *s
     v[2] = r[9] | (r[10] & 0x0F) << 8;
     v[3] = r[10] >> 4 | r[11] << 4;
     if (!cal->set) {
-        for (i = 0; i < 4; i++) cal->centre[i] = v[i];
-        cal->set = 1;
+        int k, held = cal->have && held_still(cal, v);
+        cal->still = held ? cal->still + 1 : 0;
+        for (k = 0; k < 4; k++) cal->cand[k] = v[k];
+        cal->have = 1;
+        cal->samples++;
+        if (cal->still >= SWITCH_STICK_HELD - 1) {
+            for (k = 0; k < 4; k++) cal->centre[k] = v[k];
+            cal->set = 1;
+        } else if (cal->samples >= SWITCH_STICK_GIVEUP) {
+            cal->set = 1;           /* never held still: the 2048 centre stays */
+        }
     }
     pad_state_reset(st);
     for (i = 0; i < sizeof map / sizeof map[0]; i++)

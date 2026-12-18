@@ -88,10 +88,13 @@ static void test_triggers_and_sticks(void)
     switch_parse(r, 64, &cal, &st);
     CHECK(st.l2 == 255 && st.r2 == 255, "ZL/ZR analog %u %u", st.l2, st.r2);
 
-    /* the first report sets the centre: here off 2048, as a real pad is */
+    /* three reports held still fix the centre: here off 2048, as a real pad is */
     switch_sticks_reset(&cal);
     report(r, 0, 0, 0, 1990, 2110, 2010, 2070);
     switch_parse(r, 64, &cal, &st);
+    switch_parse(r, 64, &cal, &st);
+    switch_parse(r, 64, &cal, &st);
+    CHECK(cal.set, "centre not set after three still reports");
     CHECK(st.lx == 128 && st.ly == 128 && st.rx == 128 && st.ry == 128, "centre %u %u %u %u", st.lx, st.ly, st.rx, st.ry);
 
     /* full left and up (y grows upwards on a Switch pad) */
@@ -112,6 +115,64 @@ static void test_triggers_and_sticks(void)
     r[0] = 0x81;
     CHECK(!switch_parse(r, 64, &cal, &st), "0x81 taken as state");
     CHECK(!switch_parse(r, 8, &cal, &st), "a short report taken");
+}
+
+/* The 8BitDo Pro 3 as a Pro Controller sends junk right after the handshake:
+ * the first report reads 0 and 4095 on the sticks, then a few moving ones. */
+static void test_sticks_startup_junk(void)
+{
+    unsigned char r[64];
+    switch_sticks cal;
+    pad_state st;
+    static const int junk[][4] = {
+        { 0, 4095, 0, 4095 },           /* the first report: corners */
+        { 752, 3887, 4079, 2274 },
+        { 715, 3604, 4079, 2274 },
+        { 2048, 2048, 2047, 2047 },
+        { 2145, 2022, 2047, 2047 },
+        { 2093, 2030, 2047, 2047 },
+        { 2048, 2048, 2047, 2047 },
+    };
+    size_t k;
+
+    switch_sticks_reset(&cal);
+    for (k = 0; k < sizeof junk / sizeof junk[0]; k++) {
+        report(r, 0, 0, 0, junk[k][0], junk[k][1], junk[k][2], junk[k][3]);
+        switch_parse(r, 64, &cal, &st);
+    }
+    CHECK(cal.set, "centre not set once the sticks held still");
+    CHECK(cal.centre[0] == 2048 && cal.centre[1] == 2048, "centre from the junk reports: %d %d", cal.centre[0], cal.centre[1]);
+    CHECK(st.lx == 128 && st.ly == 128 && st.rx == 128 && st.ry == 128, "rest %u %u %u %u", st.lx, st.ly, st.rx, st.ry);
+    CHECK(cal.reach[0] == SWITCH_STICK_REACH, "reach learnt from the junk reports: %d", cal.reach[0]);
+
+    /* full left and up, the reach a real pad has */
+    report(r, 0, 0, 0, 2048 - 1500, 2048 + 1500, 2048 + 1500, 2048 - 1500);
+    switch_parse(r, 64, &cal, &st);
+    CHECK(st.lx == 0 && st.ly == 0 && st.rx == 255 && st.ry == 255, "full deflection %u %u %u %u", st.lx, st.ly, st.rx, st.ry);
+
+    /* half way is still half way: the junk's 4095 must not count */
+    report(r, 0, 0, 0, 2048 + 650, 2048, 2048, 2048);
+    switch_parse(r, 64, &cal, &st);
+    CHECK(st.lx > 180 && st.lx < 210, "half right %u", st.lx);
+}
+
+/* A pad handled from the moment it connects never holds still: the middle of
+ * the range is the centre. */
+static void test_sticks_never_still(void)
+{
+    unsigned char r[64];
+    switch_sticks cal;
+    pad_state st;
+    int k;
+
+    switch_sticks_reset(&cal);
+    for (k = 0; k < SWITCH_STICK_GIVEUP; k++) {
+        int a = (k & 1) ? 1500 : 2600;
+        report(r, 0, 0, 0, a, 2048, 2048, 2048);
+        switch_parse(r, 64, &cal, &st);
+    }
+    CHECK(cal.set, "no centre after giving up");
+    CHECK(cal.centre[0] == 2048, "give-up centre %d", cal.centre[0]);
 }
 
 static void test_rumble(void)
@@ -151,6 +212,8 @@ int main(void)
     test_descriptor();
     test_buttons();
     test_triggers_and_sticks();
+    test_sticks_startup_junk();
+    test_sticks_never_still();
     test_rumble();
     printf("%s (%d failure(s))\n", fails ? "FAILED" : "all passed", fails);
     return fails != 0;
