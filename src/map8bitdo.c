@@ -11,7 +11,7 @@
  * Buttons: 1 A, 2 B, 3 L4, 4 X, 5 Y, 6 R4, 7 LB, 8 RB, 9 LT, 10 RT,
  *          11 View, 12 Menu, 13 Home, 14 L3, 15 R3.
  * Placed by position, as on a DualSense: A cross, B circle, X square, Y triangle. */
-int usbpad_parse_8bitdo(const unsigned char *r, int n, pad_state *st)
+static int parse_8bitdo(const unsigned char *r, int n, pad_state *st, int ultimate)
 {
     static const struct { uint16_t bit; uint32_t pad; } map[] = {
         { 1u << 0, PAD_CROSS },   { 1u << 1, PAD_CIRCLE }, { 1u << 2, PAD_TOUCHPAD },
@@ -30,8 +30,18 @@ int usbpad_parse_8bitdo(const unsigned char *r, int n, pad_state *st)
     if (n < 10 || r[0] != 0x01) return 0;
     pad_state_reset(st);
     b = (unsigned)r[1] | (unsigned)r[2] << 8;
-    for (i = 0; i < sizeof map / sizeof map[0]; i++)
+    for (i = 0; i < sizeof map / sizeof map[0]; i++) {
+        if (ultimate && (map[i].bit == (1u << 2) || map[i].bit == (1u << 5) || map[i].bit == (1u << 10)))
+            continue;
         if (b & map[i].bit) st->buttons |= map[i].pad;
+    }
+    if (ultimate) {
+        /* Ultimate 2C (DInput): View (-) taps the touchpad; L4 is Create,
+         * R4 is PS; the adapter's L4/R4/touchpad mapping above does not apply. */
+        if (b & (1u << 2)) st->buttons |= PAD_CREATE;
+        if (b & (1u << 5)) st->buttons |= PAD_PS;
+        if (b & (1u << 10)) st->buttons |= PAD_TOUCHPAD;
+    }
     if ((r[3] & 0x0F) < 8) st->buttons |= hat[r[3] & 0x0F];
     if (r[3] & 0x10) st->buttons |= PAD_TOUCHPAD;   /* USB Wireless Adapter 2: a DualSense's touchpad */
     st->lx = r[4];
@@ -43,4 +53,14 @@ int usbpad_parse_8bitdo(const unsigned char *r, int n, pad_state *st)
     if (st->l2 > 24) st->buttons |= PAD_L2;
     if (st->r2 > 24) st->buttons |= PAD_R2;
     return 1;
+}
+
+int usbpad_parse_8bitdo(const unsigned char *r, int n, pad_state *st)
+{
+    return parse_8bitdo(r, n, st, 0);
+}
+
+int usbpad_parse_8bitdo_ultimate(const unsigned char *r, int n, pad_state *st)
+{
+    return parse_8bitdo(r, n, st, 1);
 }

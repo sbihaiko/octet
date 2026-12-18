@@ -52,6 +52,23 @@ int main(void)
     expect("touchpad", R(0x00, 0x00, 0x1f, 127, 127, 127, 127, 0, 0), PAD_TOUCHPAD);
     expect("touchpad+up", R(0x00, 0x00, 0x10, 127, 127, 127, 127, 0, 0), PAD_TOUCHPAD | PAD_UP);
 
+    /* The Ultimate 2C in DInput: View is the touchpad tap, L4 Create, R4 PS */
+    {
+        static const struct { const char *what; unsigned char r[10]; uint32_t want; } u[] = {
+            { "U View",   { 1, 0x00, 0x04, 0x0f, 127, 127, 127, 127, 0, 0 }, PAD_TOUCHPAD },
+            { "U L4",     { 1, 0x04, 0x00, 0x0f, 127, 127, 127, 127, 0, 0 }, PAD_CREATE },
+            { "U R4",     { 1, 0x20, 0x00, 0x0f, 127, 127, 127, 127, 0, 0 }, PAD_PS },
+            { "U L4+R4",  { 1, 0x24, 0x00, 0x0f, 127, 127, 127, 127, 0, 0 }, PAD_CREATE | PAD_PS },
+            { "U Menu",   { 1, 0x00, 0x08, 0x0f, 127, 127, 127, 127, 0, 0 }, PAD_OPTIONS },
+        };
+        unsigned i;
+        for (i = 0; i < sizeof u / sizeof u[0]; i++) {
+            if (!usbpad_parse_8bitdo_ultimate(u[i].r, 10, &st) || st.buttons != u[i].want) {
+                printf("FAIL %s: buttons %#x, want %#x\n", u[i].what, (unsigned)st.buttons, (unsigned)u[i].want);
+                fails++;
+            }
+        }
+    }
     usbpad_parse_8bitdo(R(0, 0, 0x0f, 126, 31, 224, 136, 7, 9), 10, &st);
     if (st.lx != 126 || st.ly != 31 || st.rx != 224 || st.ry != 136 || st.r2 != 7 || st.l2 != 9) {
         printf("FAIL sticks/triggers\n");

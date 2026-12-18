@@ -950,10 +950,11 @@ int usbpad_poll(usbpad *u, pad_state *st)
             : u->kind == USBPAD_ATARI ? usbpad_parse_atari(u->buf[i], (int)u->lenp[i][0], st)
             : u->kind == USBPAD_ATARI_USBC ? usbpad_parse_atari_usbc(u->buf[i], (int)u->lenp[i][0], st, u->atari_mode)
             : u->kind == USBPAD_PRO_HID ? switch_hid_parse(u->buf[i], (int)u->lenp[i][0], st)
+            : u->view_touchpad ? usbpad_parse_8bitdo_ultimate(u->buf[i], (int)u->lenp[i][0], st)
                                        : usbpad_parse_8bitdo(u->buf[i], (int)u->lenp[i][0], st)) {
-            /* octet: on the Ultimate 2C the View button (-) is the touchpad
-             * tap; the console has no Create button from it. */
-            if (u->view_touchpad && (st->buttons & PAD_CREATE))
+            /* octet: on the Ultimate 2C in XInput the View button (-) is the
+             * touchpad tap; the console has no Create button from it. */
+            if (u->view_touchpad && u->kind == USBPAD_XINPUT && (st->buttons & PAD_CREATE))
                 st->buttons = (st->buttons & ~PAD_CREATE) | PAD_TOUCHPAD;
             if (!u->logged_first) {
                 u->logged_first = 1;

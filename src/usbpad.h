@@ -48,6 +48,9 @@ void usbpad_set_atari(usbpad *u, int on);
 /* The 8BitDo report 1 to a DualSense state. Returns 0 if it is not one. */
 int usbpad_parse_8bitdo(const unsigned char *r, int n, pad_state *st);
 
+/* The Ultimate 2C in DInput: L4 Create, R4 PS, View touchpad. */
+int usbpad_parse_8bitdo_ultimate(const unsigned char *r, int n, pad_state *st);
+
 /* The Atari CX Wireless Controller HID report to a DualSense state. Returns 0 if it is not one. */
 int usbpad_parse_atari(const unsigned char *r, int n, pad_state *st);
 
