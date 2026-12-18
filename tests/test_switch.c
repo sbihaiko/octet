@@ -229,8 +229,8 @@ static void test_hid_pro(void)
     CHECK(st.l2 == 255, "ZL digital (%u)", st.l2);
     r[0] = 0x80; switch_hid_parse(r, 8, &st); CHECK(st.buttons == PAD_R2 && st.r2 == 255, "ZR (%#x) %u", st.buttons, st.r2);
     r[0] = 0x00;
-    r[1] = 0x01; switch_hid_parse(r, 8, &st); CHECK(st.buttons == PAD_CREATE, "- is create (%#x)", st.buttons);
-    r[1] = 0x02; switch_hid_parse(r, 8, &st); CHECK(st.buttons == PAD_OPTIONS, "+ is options (%#x)", st.buttons);
+    r[1] = 0x01; switch_hid_parse(r, 8, &st); CHECK(st.buttons == PAD_OPTIONS, "Select is options (%#x)", st.buttons);
+    r[1] = 0x02; switch_hid_parse(r, 8, &st); CHECK(st.buttons == PAD_PS, "Start is PS (%#x)", st.buttons);
     r[1] = 0x04; switch_hid_parse(r, 8, &st); CHECK(st.buttons == PAD_L3, "LS (%#x)", st.buttons);
     r[1] = 0x08; switch_hid_parse(r, 8, &st); CHECK(st.buttons == PAD_R3, "RS (%#x)", st.buttons);
     r[1] = 0x10; switch_hid_parse(r, 8, &st); CHECK(st.buttons == PAD_PS, "Home (%#x)", st.buttons);

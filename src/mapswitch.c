@@ -87,20 +87,21 @@ int switch_parse(const unsigned char *r, int n, switch_sticks *cal, pad_state *s
  * from its HID report descriptor and reports captured with octet-probe on the
  * console:
  *   [0..1] 14 buttons: 1 B, 2 A, 3 Y, 4 X, 5 L, 6 R, 7 ZL, 8 ZR,
- *          9 -, 10 +, 11 LS, 12 RS, 13 Home, 14 Capture
+ *          9 Select, 10 Start, 11 LS, 12 RS, 13 Home, 14 Capture
  *   [2] low nibble: hat switch, 0 up clockwise, 15 none (high nibble padding)
  *   [3] LX [4] LY [5] RX [6] RY: 0..255, 0x80 centred, y grows downwards
  *   [7] padding
  * Placed by position, as on the Switch Pro 0x30 report: B cross, A circle,
- * Y square, X triangle; Capture is the touchpad. */
+ * Y square, X triangle; Capture is the touchpad. The owner asked for Select
+ * as Options and Start as PS (2026-12-18). */
 int switch_hid_parse(const unsigned char *r, int n, pad_state *st)
 {
     static const struct { uint16_t bit; uint32_t pad; } map[] = {
-        { 1u << 0, PAD_CROSS },   { 1u << 1, PAD_CIRCLE },  { 1u << 2, PAD_SQUARE },
-        { 1u << 3, PAD_TRIANGLE }, { 1u << 4, PAD_L1 },     { 1u << 5, PAD_R1 },
-        { 1u << 6, PAD_L2 },      { 1u << 7, PAD_R2 },      { 1u << 8, PAD_CREATE },
-        { 1u << 9, PAD_OPTIONS }, { 1u << 10, PAD_L3 },     { 1u << 11, PAD_R3 },
-        { 1u << 12, PAD_PS },     { 1u << 13, PAD_TOUCHPAD },
+        { 1u << 0, PAD_CROSS },    { 1u << 1, PAD_CIRCLE },  { 1u << 2, PAD_SQUARE },
+        { 1u << 3, PAD_TRIANGLE }, { 1u << 4, PAD_L1 },      { 1u << 5, PAD_R1 },
+        { 1u << 6, PAD_L2 },       { 1u << 7, PAD_R2 },      { 1u << 8, PAD_OPTIONS },
+        { 1u << 9, PAD_PS },       { 1u << 10, PAD_L3 },     { 1u << 11, PAD_R3 },
+        { 1u << 12, PAD_PS },      { 1u << 13, PAD_TOUCHPAD },
     };
     static const uint32_t hat[8] = {
         PAD_UP, PAD_UP | PAD_RIGHT, PAD_RIGHT, PAD_DOWN | PAD_RIGHT,
