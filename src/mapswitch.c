@@ -91,13 +91,13 @@ int switch_parse(const unsigned char *r, int n, switch_sticks *cal, pad_state *s
  *   [2] low nibble: hat switch, 0 up clockwise, 15 none (high nibble padding)
  *   [3] LX [4] LY [5] RX [6] RY: 0..255, 0x80 centred, y grows downwards
  *   [7] padding
- * Placed by position, as on the Switch Pro 0x30 report: B cross, A circle,
- * Y square, X triangle; Capture is the touchpad. The owner asked for Select
- * as Options and Start as PS (2026-12-18). */
+ * A cross, B circle, Y square, X triangle; Capture is the touchpad. The owner
+ * asked for Select as Options, Start as PS, A as Cross and B as Circle
+ * (2026-12-18). */
 int switch_hid_parse(const unsigned char *r, int n, pad_state *st)
 {
     static const struct { uint16_t bit; uint32_t pad; } map[] = {
-        { 1u << 0, PAD_CROSS },    { 1u << 1, PAD_CIRCLE },  { 1u << 2, PAD_SQUARE },
+        { 1u << 0, PAD_CIRCLE },   { 1u << 1, PAD_CROSS },   { 1u << 2, PAD_SQUARE },
         { 1u << 3, PAD_TRIANGLE }, { 1u << 4, PAD_L1 },      { 1u << 5, PAD_R1 },
         { 1u << 6, PAD_L2 },       { 1u << 7, PAD_R2 },      { 1u << 8, PAD_OPTIONS },
         { 1u << 9, PAD_PS },       { 1u << 10, PAD_L3 },     { 1u << 11, PAD_R3 },
