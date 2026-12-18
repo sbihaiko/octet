@@ -615,6 +615,28 @@ void vpad_named_user_left(int slot)
              (unsigned)id, (unsigned)r);
 }
 
+/* octet: the controller left (or the console turned the pad off). Sign out
+ * the PS5 user the slot was last bound to, so the user does not stay signed
+ * in without a controller. The console's own (initial) user stays signed
+ * in, and another live slot that uses the same user keeps it signed in. */
+void vpad_owner_left(int slot)
+{
+    int i;
+    int32_t id, r, init = -1;
+
+    if (slot < 0 || slot >= HOST_MAX_PADS) return;
+    id = g_owner[slot];
+    if (id == -1 || id == 0 || !signed_in(id)) return;
+    if (sceUserServiceGetInitialUser(&init) != 0) init = -1;
+    if (id == init) return;
+    for (i = 0; i < HOST_MAX_PADS; i++) {
+        if (i == slot || g_slot[i].st == VP_FREE) continue;
+        if (g_owner[i] == id) return;
+    }
+    r = sceUserServiceLogout(id);
+    log_line("slot %d: logout owner user %#x: %#x", slot, (unsigned)id, (unsigned)r);
+}
+
 int vpad_login_users(int32_t list[4])
 {
     int i;

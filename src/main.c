@@ -283,6 +283,7 @@ static void ctl_poll(int slot, long now)
         if (c->vpad_made) {
             vpad_remove(slot);
             vpad_named_user_left(slot);
+            vpad_owner_left(slot);
             c->vpad_made = 0;
             log_line("slot %d: controller left", slot);
             notify("%s disconnected", c->model);
@@ -516,6 +517,8 @@ int main(void)
             ctl *c = &g_ctl[i];
             if (!c->vpad_made || !vpad_off(i)) continue;
             vpad_remove(i);
+            vpad_named_user_left(i);
+            vpad_owner_left(i);
             usbpad_rumble(c->pad, 0, 0);
             c->vpad_made = 0;
             c->turned_off = 1;

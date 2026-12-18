@@ -61,6 +61,10 @@ void vpad_set_name_user(int slot, const char *name);
 /* octet: the controller left; sign out the named user this slot was bound to. */
 void vpad_named_user_left(int slot);
 
+/* octet: the controller left or the console turned its pad off; sign out the
+ * slot's remembered owner user, unless it is the console's initial user. */
+void vpad_owner_left(int slot);
+
 /* octet: the signed-in users in RetroArch's physical port order; -1 for an
  * empty entry. 1 if the list could be read. */
 int  vpad_login_users(int32_t list[4]);
