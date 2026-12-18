@@ -197,6 +197,9 @@ The controller keeps the last mode chosen. With the controller on:
 
 ## Button map
 
+Every controller and every dongle mode, button by button, with USB identities, mode switching and shared
+behaviour: [docs/CONTROLLER-MAP.md](docs/CONTROLLER-MAP.md).
+
 | Controller | DualSense |
 |---|---|
 | A / B / X / Y (Xbox layout) | ✕ / ○ / □ / △ (by position) |

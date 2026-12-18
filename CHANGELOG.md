@@ -1,6 +1,8 @@
 # Changelog
 
 ## 2.2.0
+- **Full controller map** in `docs/CONTROLLER-MAP.md`: every supported controller, dongle mode and button
+  mapping, including USB identities, mode switching, View + Menu combo and vibration.
 - **8BitDo M30 2.4G Wireless**: octet reads the dongle in DInput (`0ca3:0024`) and in XInput (`045e:028e`,
   "Controller"; its d-pad arrives on the left stick). Mapping: A Cross, B Circle, C Square, X Triangle, Y L2,
   Z R2, L L1, R R1, Start PS, Mode Options and `-` touchpad in XInput, Mode touchpad in DInput, d-pad by position.
