@@ -50,7 +50,9 @@ enumerates as `057e:2009`). So in Switch mode octet can only send 0 or 255 for L
 The receiver's other modes, for analog triggers:
 
 - **XInput** (`2dc8:310b`): octet reads the triggers as analog (0..255) and the controller works
-  fully, vibration included.
+  fully, vibration included. Confirmed on the console on 2026-12-18: the owner reports the sticks
+  centred and the progressive triggers working. The octet log shows `2dc8:310b "8BitDo Pro 3
+  Receiver", XInput interface 0` and `slot 0: controller connected: 8BitDo Pro 3 Receiver (XInput)`.
 - **DInput** (`2dc8:3109`): octet classifies the interface as an 8BitDo HID pad, but the Pro 3
   sends no report that `usbpad_parse_8bitdo` recognises (the log never shows a first controller
   report for it). Not supported yet.
