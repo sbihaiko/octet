@@ -84,6 +84,38 @@ int main(void)
             }
         }
     }
+
+    /* 8BitDo M30 2.4G dongle in XInput (045e:028e, "Controller"), captured
+     * through octet on the PS5: L is LB, R is LT, C is RT, Z is RB, Mode is
+     * Guide. Same mapping as the DInput mode. */
+    {
+        static const struct { const char *what; unsigned char r[14]; uint32_t want; } x[] = {
+            { "M30X idle",  { 0x00, 0x14, 0x00, 0x00, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, 0 },
+            { "M30X up",    { 0x00, 0x14, 0x01, 0x00, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, PAD_UP },
+            { "M30X down",  { 0x00, 0x14, 0x02, 0x00, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, PAD_DOWN },
+            { "M30X left",  { 0x00, 0x14, 0x04, 0x00, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, PAD_LEFT },
+            { "M30X right", { 0x00, 0x14, 0x08, 0x00, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, PAD_RIGHT },
+            { "M30X Start", { 0x00, 0x14, 0x10, 0x00, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, PAD_PS },
+            { "M30X -",     { 0x00, 0x14, 0x20, 0x00, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, PAD_TOUCHPAD },
+            { "M30X L",     { 0x00, 0x14, 0x00, 0x01, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, PAD_L1 },
+            { "M30X R",     { 0x00, 0x14, 0x00, 0x00, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, PAD_R1 },
+            { "M30X Z",     { 0x00, 0x14, 0x00, 0x02, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, PAD_R2 },
+            { "M30X C",     { 0x00, 0x14, 0x00, 0x00, 0, 255, 0, 0, 0, 0, 0, 0, 0, 0 }, PAD_SQUARE },
+            { "M30X Mode",  { 0x00, 0x14, 0x00, 0x04, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, PAD_OPTIONS },
+            { "M30X A",     { 0x00, 0x14, 0x00, 0x10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, PAD_CROSS },
+            { "M30X B",     { 0x00, 0x14, 0x00, 0x20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, PAD_CIRCLE },
+            { "M30X X",     { 0x00, 0x14, 0x00, 0x40, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, PAD_TRIANGLE },
+            { "M30X Y",     { 0x00, 0x14, 0x00, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, PAD_L2 },
+        };
+        unsigned i;
+        for (i = 0; i < sizeof x / sizeof x[0]; i++) {
+            if (!usbpad_parse_xinput_m30(x[i].r, 14, &st) || st.buttons != x[i].want) {
+                printf("FAIL %s: buttons %#x, want %#x\n", x[i].what, (unsigned)st.buttons,
+                       (unsigned)x[i].want);
+                fails++;
+            }
+        }
+    }
     if (!usbpad_parse_atari((const unsigned char[8]){ 0, 0, 0x00, 0xff, 0, 0x5e, 0, 0 }, 8, &st) ||
         st.buttons != (PAD_DOWN | PAD_LEFT) || st.lx != 128 || st.ly != 128) {
         printf("FAIL extreme stick: buttons %#x lx %u ly %u\n", (unsigned)st.buttons, st.lx, st.ly);

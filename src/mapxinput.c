@@ -47,6 +47,35 @@ int usbpad_parse_xinput(const unsigned char *r, int n, pad_state *st)
     return 1;
 }
 
+/* 8BitDo M30 2.4G on the 045e:028e dongle in XInput, captured on the PS5
+ * through octet: physical L is LB, R is LT, C is RT, Z is RB, Mode is Guide.
+ * The mapping matches the M30 DInput mode: A Cross, B Circle, C Square,
+ * X Triangle, Y L2, Z R2, L L1, R R1, Start PS, Mode Options, - touchpad. */
+int usbpad_parse_xinput_m30(const unsigned char *r, int n, pad_state *st)
+{
+    unsigned bt;
+
+    if (n < 14 || r[0] != 0x00 || r[1] < 0x14) return 0;
+    pad_state_reset(st);
+    bt = (unsigned)r[2] | (unsigned)r[3] << 8;
+    if (bt & (1u << 0)) st->buttons |= PAD_UP;
+    if (bt & (1u << 1)) st->buttons |= PAD_DOWN;
+    if (bt & (1u << 2)) st->buttons |= PAD_LEFT;
+    if (bt & (1u << 3)) st->buttons |= PAD_RIGHT;
+    if (bt & (1u << 4)) st->buttons |= PAD_PS;        /* Start */
+    if (bt & (1u << 5)) st->buttons |= PAD_TOUCHPAD;  /* - */
+    if (bt & (1u << 8)) st->buttons |= PAD_L1;        /* L (LB) */
+    if (bt & (1u << 9)) st->buttons |= PAD_R2;        /* Z (RB) */
+    if (bt & (1u << 10)) st->buttons |= PAD_OPTIONS;  /* Mode (Guide) */
+    if (bt & (1u << 12)) st->buttons |= PAD_CROSS;    /* A */
+    if (bt & (1u << 13)) st->buttons |= PAD_CIRCLE;   /* B */
+    if (bt & (1u << 14)) st->buttons |= PAD_TRIANGLE; /* X */
+    if (bt & (1u << 15)) st->buttons |= PAD_L2;       /* Y */
+    if (r[4] > 24) st->buttons |= PAD_R1;             /* R (LT) */
+    if (r[5] > 24) st->buttons |= PAD_SQUARE;         /* C (RT) */
+    return 1;
+}
+
 /* Xbox 360 Wireless Receiver, one controller's interface (as Linux's xpad
  * reads it):
  *   08 80 / 08 00     a controller joined / left

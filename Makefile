@@ -11,7 +11,7 @@ test:
 	@mkdir -p build
 	cc -std=c11 -Wall -Wextra -Werror -Isrc -o build/test_map src/map8bitdo.c tests/test_map.c
 	./build/test_map
-	cc -std=c11 -Wall -Wextra -Werror -Isrc -o build/test_atari src/mapatari.c tests/test_atari.c
+	cc -std=c11 -Wall -Wextra -Werror -Isrc -o build/test_atari src/mapatari.c src/mapxinput.c tests/test_atari.c
 	./build/test_atari
 	cc -std=c11 -Wall -Wextra -Werror -Isrc -o build/test_usb src/usbdesc.c src/mapxinput.c tests/test_usb.c
 	./build/test_usb

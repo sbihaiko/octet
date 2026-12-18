@@ -45,6 +45,7 @@ struct usbpad {
     int kind;                   /* USBPAD_* (usbdesc.h) */
     int atari_mode;             /* Hyperkin Trooper: Atari layout instead of PS5 */
     int view_touchpad;          /* Ultimate 2C: View taps the touchpad (no Create) */
+    int m30_xinput;             /* 8BitDo M30 2.4G dongle in XInput (045e:028e "Controller") */
     uint8_t ep_in, ep_out;
     uint16_t mps, mps_out;
     struct usb_fs_endpoint ep[N_RD + 1];
@@ -677,6 +678,8 @@ static usbpad *try_node(int bus, int addr, int *not_pad)
     }
 
     u->view_touchpad = strstr(u->name, "Ultimate 2C") != NULL;
+    u->m30_xinput = u->kind == USBPAD_XINPUT && UGETW(dd.idVendor) == 0x045E &&
+                    UGETW(dd.idProduct) == 0x028E && strcmp(u->name, "Controller") == 0;
     /* An Xbox 360 receiver stays open in here; its controllers become pads
      * as they join (usbpad_open). */
     if (u->kind == USBPAD_XINPUT_WIRELESS) {
@@ -945,7 +948,8 @@ int usbpad_poll(usbpad *u, pad_state *st)
         if (i == EP_OUT) continue;
         if (u->ep[i].status) continue;              /* cancelled or stalled: read again */
         if (!u->ep[i].aFrames) continue;
-        if (u->kind == USBPAD_XINPUT ? usbpad_parse_xinput(u->buf[i], (int)u->lenp[i][0], st)
+        if (u->kind == USBPAD_XINPUT && u->m30_xinput ? usbpad_parse_xinput_m30(u->buf[i], (int)u->lenp[i][0], st)
+            : u->kind == USBPAD_XINPUT ? usbpad_parse_xinput(u->buf[i], (int)u->lenp[i][0], st)
             : u->kind == USBPAD_SWITCH ? switch_parse(u->buf[i], (int)u->lenp[i][0], &u->swcal, st)
             : u->kind == USBPAD_ATARI ? usbpad_parse_atari(u->buf[i], (int)u->lenp[i][0], st)
             : u->kind == USBPAD_ATARI_USBC ? usbpad_parse_atari_usbc(u->buf[i], (int)u->lenp[i][0], st, u->atari_mode)
