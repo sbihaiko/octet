@@ -870,7 +870,13 @@ static void finish_identification(long now)
             }
         }
         else if (bind_wanted()) to = g_user = main_user();
-        else if (g_owner[slot] != -1 && signed_in(g_owner[slot])) to = g_owner[slot];
+        else if (g_owner[slot] != -1) {
+            /* octet: a remembered owner was signed out when its pad left;
+             * sign it back in and give the pad back, without a prompt. */
+            if (!signed_in(g_owner[slot]))
+                login_named_user(slot, "previous owner", g_owner[slot], "login");
+            to = g_owner[slot];
+        }
         v->st = VP_READY;
         if (to == -1) {
             log_line("slot %d: device %#llx left unassigned: press Home on the pad to choose its user", slot,
