@@ -257,7 +257,10 @@ not read, with its id and name: a controller in another mode (Switch, DS4) shows
   reports into DualSense buttons.
 - A Switch Pro Controller gets the USB handshake (80 02, 80 03, 80 02, 80 04) and its subcommands (full reports,
   vibration, player light) at connection; without them it keeps enumerating again. Its rumble is HD Rumble, encoded
-  as SDL does and sent again every 50 ms while on.
+  as SDL does and sent again every 50 ms while on. The stick centre is learnt once the sticks hold still (the
+  8BitDo Pro 3 sends junk stick reports right after the handshake; see
+  [docs/switch-stick-calibration.md](docs/switch-stick-calibration.md)). ZL and ZR are digital in the Switch
+  protocol: for analog L2/R2 use the controller's XInput mode.
 - Rumble: `scePadVirtualDeviceGetRemoteSetting` is read every 16 ms per virtual pad (motors at [3] and [4]).
 - XInput devices get what Windows sends first (the Microsoft OS string and the XUSB vendor request, then the LED):
   the USB Wireless Adapter 2 keeps XInput when its host answers like that. A boot keyboard or mouse beside the pad is
