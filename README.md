@@ -82,10 +82,14 @@ them for its own turbo and mapping settings.
 
 | Connection | Result |
 |---|---|
-| 2.4G dongle (`0ca3:0024`, "6B controller") | ✅ buttons and d-pad; no vibration |
+| 2.4G dongle in DInput (`0ca3:0024`, "6B controller") | ✅ buttons and d-pad; no vibration |
+| 2.4G dongle in XInput (`045e:028e`, "Controller") | ✅ buttons and d-pad; no vibration |
 
 Mapping, by the owner's request: **A** Cross, **B** Circle, **C** Square, **X** Triangle, **Y** L2, **Z** R2,
-**L** L1, **R** R1, **Start** PS, **Mode** taps the touchpad, d-pad by position.
+**L** L1, **R** R1, **Start** PS, **Mode** taps the touchpad in DInput and is Options in XInput, **`-`** taps
+the touchpad in XInput, d-pad by position. In DInput the Star, `-` and Mode buttons send the same code; the Star
+button is the controller's own turbo switch and sends nothing else. To switch the dongle, hold Mode + Up for 5 s
+(XInput), Mode + Left (Switch) or Mode + Down (DInput).
 
 ### Xbox 360 Wireless Receiver
 
