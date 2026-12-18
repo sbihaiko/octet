@@ -284,3 +284,20 @@ The settings page has an **Atari layout** switch for this controller.
 
 PS4 games rumble. PS5 games send haptics and do not reach the virtual
 DualSense rumble path.
+
+## PS5 user avatars
+
+Octet binds each controller to a named PS5 user. The named users of this console
+have matching profile avatars in the same visual style.
+
+![PS5 user avatars of the controllers](images/controller-avatars.png)
+
+| User | Controller | Avatar |
+|---|---|---|
+| `Atari-1` | Atari CX40-style joystick, yellow | Yellow base and shaft, red fire button |
+| `Atari-2` | Atari CX40-style joystick, pink | Pink base and shaft, red fire button |
+| `Atari-USBC` | Hyperkin Trooper V2, black | Black base, blue fire button, pink and blue keypad |
+| `Nitendinho` | NES-style gamepad, black | Black body, grey D-pad and select/start, red A and B |
+| `MasterSystem` | Sega Master System gamepad, black | Black body, brown rim, grey D-pad, red buttons |
+| `SegaGenesis` | 8BitDo M30, black (XInput) | Black body, grey D-pad and face buttons, blue Start |
+| `SegaSaturn` | 8BitDo M30, white (XInput) | Cream body, grey D-pad, red Start, green, yellow and blue A, B, C |
