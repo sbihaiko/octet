@@ -45,6 +45,13 @@ static const unsigned char desc_usbc[] = {
     IFACE(0, 1, 0x03, 0x00, 0x00), HID, EP(0x81, 8, 10),
 };
 
+/* Third-party Switch Pro Controller (0f0d:00c1, SWITCH CO.,LTD.), from
+ * octet-probe on the console: one HID interface, 8-byte reports every 5 ms. */
+static const unsigned char desc_pro[] = {
+    CFG(9 + 9 + 9 + 7 + 7, 1),
+    IFACE(0, 2, 0x03, 0x00, 0x00), HID, EP(0x02, 64, 5), EP(0x81, 64, 5),
+};
+
 /* A boot keyboard and nothing else. */
 static const unsigned char desc_kbd[] = {
     CFG(9 + 9 + 9 + 7, 1),
@@ -125,6 +132,13 @@ static void test_choose(void)
     CHECK(p.iface == 0 && p.ep_in == 0x81 && p.mps_in == 8 && p.ep_out == 0 && p.hide == 0,
           "Trooper V2: iface %u in %#x/%u out %#x hide %#x", p.iface, p.ep_in, p.mps_in, p.ep_out,
           (unsigned)p.hide);
+
+    CHECK(usbdesc_choose(desc_pro, sizeof desc_pro, 0x0F0D, 0x00C1, &p) == USBPAD_PRO_HID,
+          "0f0d:00c1: not chosen");
+    CHECK(p.iface == 0 && p.ep_in == 0x81 && p.mps_in == 64 && p.hide == 0,
+          "0f0d:00c1: iface %u in %#x/%u hide %#x", p.iface, p.ep_in, p.mps_in, (unsigned)p.hide);
+    CHECK(usbdesc_choose(desc_pro, sizeof desc_pro, 0x0F0D, 0x00C2, &p) == USBPAD_NONE,
+          "0f0d:00c2 taken as a Pro Controller");
 
     CHECK(usbdesc_choose(desc_kbd, sizeof desc_kbd, VID_8BITDO, 0, &p) == USBPAD_NONE, "boot keyboard taken");
     CHECK(usbdesc_choose(desc_310a, 20, VID_8BITDO, 0, &p) == USBPAD_NONE, "truncated descriptor taken");

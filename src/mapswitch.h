@@ -40,6 +40,11 @@ void switch_sticks_reset(switch_sticks *c);
 /* Report 0x30 or 0x21 to a DualSense state. 0 if it is neither. */
 int switch_parse(const unsigned char *r, int n, switch_sticks *cal, pad_state *st);
 
+/* A third-party Switch "Pro Controller" (0f0d:00c1, SWITCH CO.,LTD.) HID
+ * gamepad report to a DualSense state: 8 bytes, 14 buttons, hat switch, four
+ * axes at 0x80 centre. 0 if the report is short. */
+int switch_hid_parse(const unsigned char *r, int n, pad_state *st);
+
 /* The 8 rumble bytes (left and right, the same) for a large and a small motor
  * strength, 0..255: SDL's encoding and tables. The high band follows the small
  * motor; the low band the stronger of the two (third-party pads hardly feel

@@ -207,6 +207,49 @@ static void test_rumble(void)
     CHECK((d[1] & 0xFE) == 0x00, "large motor only: no high band amplitude (%02x)", d[1]);
 }
 
+/* The third-party Switch "Pro Controller" (0f0d:00c1) HID report. */
+static void test_hid_pro(void)
+{
+    static const unsigned char neutral[8] = { 0x00, 0x00, 0x0f, 0x80, 0x80, 0x80, 0x80, 0x00 };
+    unsigned char r[8];
+    pad_state st;
+
+    memcpy(r, neutral, 8);
+    CHECK(switch_hid_parse(r, 8, &st), "neutral report rejected");
+    CHECK(st.buttons == 0 && st.lx == 128 && st.ly == 128 && st.rx == 128 && st.ry == 128, "neutral state");
+
+    r[0] = 0x01; switch_hid_parse(r, 8, &st); CHECK(st.buttons == PAD_CROSS, "B is cross (%#x)", st.buttons);
+    r[0] = 0x02; switch_hid_parse(r, 8, &st); CHECK(st.buttons == PAD_CIRCLE, "A is circle (%#x)", st.buttons);
+    r[0] = 0x04; switch_hid_parse(r, 8, &st); CHECK(st.buttons == PAD_SQUARE, "Y is square (%#x)", st.buttons);
+    r[0] = 0x08; switch_hid_parse(r, 8, &st); CHECK(st.buttons == PAD_TRIANGLE, "X is triangle (%#x)", st.buttons);
+    r[0] = 0x10; switch_hid_parse(r, 8, &st); CHECK(st.buttons == PAD_L1, "L1 (%#x)", st.buttons);
+    r[0] = 0x20; switch_hid_parse(r, 8, &st); CHECK(st.buttons == PAD_R1, "R1 (%#x)", st.buttons);
+    r[0] = 0x40; switch_hid_parse(r, 8, &st);
+    CHECK(st.buttons == PAD_L2, "L2 (%#x)", st.buttons);
+    CHECK(st.l2 == 255, "ZL digital (%u)", st.l2);
+    r[0] = 0x80; switch_hid_parse(r, 8, &st); CHECK(st.buttons == PAD_R2 && st.r2 == 255, "ZR (%#x) %u", st.buttons, st.r2);
+    r[0] = 0x00;
+    r[1] = 0x01; switch_hid_parse(r, 8, &st); CHECK(st.buttons == PAD_CREATE, "- is create (%#x)", st.buttons);
+    r[1] = 0x02; switch_hid_parse(r, 8, &st); CHECK(st.buttons == PAD_OPTIONS, "+ is options (%#x)", st.buttons);
+    r[1] = 0x04; switch_hid_parse(r, 8, &st); CHECK(st.buttons == PAD_L3, "LS (%#x)", st.buttons);
+    r[1] = 0x08; switch_hid_parse(r, 8, &st); CHECK(st.buttons == PAD_R3, "RS (%#x)", st.buttons);
+    r[1] = 0x10; switch_hid_parse(r, 8, &st); CHECK(st.buttons == PAD_PS, "Home (%#x)", st.buttons);
+    r[1] = 0x20; switch_hid_parse(r, 8, &st); CHECK(st.buttons == PAD_TOUCHPAD, "Capture (%#x)", st.buttons);
+    r[1] = 0x40; switch_hid_parse(r, 8, &st); CHECK(st.buttons == 0, "byte 1 bit 6 is padding (%#x)", st.buttons);
+    r[1] = 0x00;
+
+    r[2] = 0x00; switch_hid_parse(r, 8, &st); CHECK(st.buttons == PAD_UP, "hat up (%#x)", st.buttons);
+    r[2] = 0x02; switch_hid_parse(r, 8, &st); CHECK(st.buttons == PAD_RIGHT, "hat right (%#x)", st.buttons);
+    r[2] = 0x04; switch_hid_parse(r, 8, &st); CHECK(st.buttons == PAD_DOWN, "hat down (%#x)", st.buttons);
+    r[2] = 0x06; switch_hid_parse(r, 8, &st); CHECK(st.buttons == PAD_LEFT, "hat left (%#x)", st.buttons);
+    r[2] = 0x0f; switch_hid_parse(r, 8, &st); CHECK(st.buttons == 0, "hat neutral (%#x)", st.buttons);
+
+    r[3] = 0x00; r[4] = 0xff; r[5] = 0x10; r[6] = 0x20;
+    switch_hid_parse(r, 8, &st);
+    CHECK(st.lx == 0 && st.ly == 255 && st.rx == 0x10 && st.ry == 0x20, "axes %u %u %u %u", st.lx, st.ly, st.rx, st.ry);
+    CHECK(!switch_hid_parse(r, 7, &st), "short report taken");
+}
+
 int main(void)
 {
     test_descriptor();
@@ -214,6 +257,7 @@ int main(void)
     test_triggers_and_sticks();
     test_sticks_startup_junk();
     test_sticks_never_still();
+    test_hid_pro();
     test_rumble();
     printf("%s (%d failure(s))\n", fails ? "FAILED" : "all passed", fails);
     return fails != 0;

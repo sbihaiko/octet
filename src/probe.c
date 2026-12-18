@@ -24,6 +24,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <signal.h>
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -128,9 +129,11 @@ typedef struct {
 } ep_in;
 
 static int parse_config(const uint8_t *cfg, int len, ep_in *eps, int *hid_iface, int *hid_len, int nhid_max,
-                        int *nhid_out)
+                        int *nhid_out, int *xinput_out)
 {
     int off = 0, n = 0, iface = -1, iface_class = 0, nhid = 0;
+
+    *xinput_out = 0;
 
     while (off + 2 <= len) {
         int dl = cfg[off];
@@ -140,6 +143,7 @@ static int parse_config(const uint8_t *cfg, int len, ep_in *eps, int *hid_iface,
         if (d[1] == 0x04 && dl >= 9) {                  /* interface */
             iface = d[2];
             iface_class = d[5];
+            if (d[5] == 0xff && d[6] == 0x5d) *xinput_out = 1;
             out("  interface %d alt %d: class %02x/%02x/%02x, %d endpoint(s)", d[2], d[3], d[5], d[6], d[7], d[4]);
         } else if (d[1] == 0x21 && dl >= 9 && iface_class == 0x03) {   /* HID descriptor */
             int rlen = d[7] | d[8] << 8;
@@ -192,10 +196,19 @@ static void get_report_descriptor(int fd, int iface, int len)
     hexdump("  rdesc", buf, req.ucr_actlen);
 }
 
+static volatile sig_atomic_t read_alarm;
+
+static void on_read_alarm(int sig)
+{
+    (void)sig;
+    read_alarm = 1;
+}
+
 /* Reads every interrupt IN endpoint for a while, logging each report that
  * differs from the previous one on that endpoint. */
 static void read_reports(int fd, const ep_in *eps, int n)
 {
+    struct sigaction sa;
     struct usb_fs_endpoint ep[MAX_EPS];
     static uint8_t buf[MAX_EPS][512], last[MAX_EPS][512];
     void *bufp[MAX_EPS][1];
@@ -243,8 +256,16 @@ static void read_reports(int fd, const ep_in *eps, int n)
         snprintf(msg, sizeof msg, "Press every button, one at a time (%d s)", READ_SECONDS);
         notify(msg);
     }
+    /* A device with an idle interrupt endpoint blocks USB_FS_COMPLETE forever;
+     * the alarm wakes the wait so the probe moves on to the next device. */
+    memset(&sa, 0, sizeof sa);
+    sa.sa_handler = on_read_alarm;
+    sigemptyset(&sa.sa_mask);
+    sigaction(SIGALRM, &sa, NULL);
+    read_alarm = 0;
+    alarm(READ_SECONDS);
     end = now_ms() + READ_SECONDS * 1000;
-    while (now_ms() < end) {
+    while (!read_alarm && now_ms() < end) {
         struct usb_fs_complete done;
         int any = 0;
 
@@ -264,6 +285,7 @@ static void read_reports(int fd, const ep_in *eps, int n)
             }
         }
         for (;;) {
+            if (read_alarm) break;
             memset(&done, 0, sizeof done);
             if (ioctl(fd, USB_FS_COMPLETE, &done) != 0) break;
             any = 1;
@@ -288,6 +310,7 @@ static void read_reports(int fd, const ep_in *eps, int n)
         }
         if (!any) usleep(1000);
     }
+    alarm(0);
     for (i = 0; i < n; i++) out("  reports: endpoint %#04x delivered %d report(s)", eps[i].addr, count[i]);
     {
         struct usb_fs_uninit un;
@@ -329,7 +352,7 @@ static void probe_device(int bus, int addr)
     struct usb_gen_descriptor gd;
     static uint8_t cfg[2048];
     ep_in eps[MAX_EPS];
-    int hid_iface[4], hid_len[4], nhid = 0, neps = 0;
+    int hid_iface[4], hid_len[4], nhid = 0, neps = 0, is_xinput = 0;
     int fd, i, total = 0;
 
     snprintf(path, sizeof path, "/dev/ugen%d.%d", bus, addr);
@@ -371,7 +394,7 @@ static void probe_device(int bus, int addr)
         total = gd.ugd_actlen < (int)sizeof cfg ? gd.ugd_actlen : (int)sizeof cfg;
         out("  configuration descriptor, %d bytes", total);
         hexdump("  cfg", cfg, total);
-        neps = parse_config(cfg, total, eps, hid_iface, hid_len, 4, &nhid);
+        neps = parse_config(cfg, total, eps, hid_iface, hid_len, 4, &nhid, &is_xinput);
     } else {
         out("  configuration descriptor errno %d", errno);
     }
@@ -385,7 +408,8 @@ static void probe_device(int bus, int addr)
         if (ioctl(fd, USB_GET_IFACE_DRIVER, &gd) == 0) out("  interface %d held by driver \"%s\"", i, name);
     }
     for (i = 0; i < nhid; i++) get_report_descriptor(fd, hid_iface[i], hid_len[i]);
-    if (neps > 0) read_reports(fd, eps, neps);
+    if (neps > 0 && (nhid > 0 || is_xinput)) read_reports(fd, eps, neps);
+    else if (neps > 0) out("  no HID or XInput interface, reports skipped");
     else out("  no interrupt IN endpoint");
     close(fd);
 }
@@ -403,7 +427,7 @@ int main(void)
     notify("Starting");
     copy_klog();
     for (bus = 0; bus < 4; bus++)
-        for (addr = 1; addr < 10; addr++) probe_device(bus, addr);
+        for (addr = 1; addr < 20; addr++) probe_device(bus, addr);
     out("done");
     notify("Done");
     if (g_log) fclose(g_log);
