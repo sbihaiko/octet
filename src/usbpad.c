@@ -623,7 +623,7 @@ static void switch_setup(usbpad *u)
 static usbpad *try_node(int bus, int addr, int *not_pad)
 {
     static const char *kinds[] = { "", "8BitDo HID (DInput)", "XInput", "Switch Pro", "Xbox 360 wireless",
-                                   "Atari CX (HID)", "Atari USBC (HID)", "Switch HID (Pro Controller)" };
+                                   "Atari CX (HID)", "Atari USBC (HID)", "Switch HID (Pro Controller)", "M30 (HID)" };
     struct usb_device_descriptor dd;
     struct usb_device_info di;
     struct usb_fs_init init;
