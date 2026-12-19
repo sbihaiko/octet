@@ -4,6 +4,7 @@
  *   GET  /                      the page
  *   GET  /api/status            the pads now, as JSON (the page asks ~10 times a second)
  *   POST /api/swap?slot=N&on=1  A/B and X/Y exchanged for the pad in slot N (0 to undo)
+ *   POST /api/calibrate?slot=N  the stick centre taken again (sticks at rest; Switch Pro pads)
  *
  * Never blocks: web_poll() takes what has arrived and answers what is
  * complete, so a slow browser does not delay the pads. */
@@ -30,7 +31,7 @@ typedef struct {
 
 int  web_start(int port);       /* 0 if it cannot listen (logged) */
 void web_poll(const web_pad *pads, int n, void (*set_swap)(int slot, int on),
-              void (*set_atari)(int slot, int on));
+              void (*set_atari)(int slot, int on), int (*calibrate)(int slot));
 void web_stop(void);
 
 /* The console's address on the local network, for the notification. 0 if unknown. */

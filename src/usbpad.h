@@ -40,6 +40,8 @@ const char *usbpad_port_path(const usbpad *u); /* USB ports from the root, e.g. 
 const char *usbpad_mode(const usbpad *u);     /* "DInput" or "XInput" */
 int  usbpad_is_pro_hid(const usbpad *u);      /* 0f0d:00c1 Switch HID pad */
 int  usbpad_is_m30_xinput(const usbpad *u);   /* 8BitDo M30 2.4G dongle in XInput */
+int  usbpad_recalibrate(usbpad *u);           /* Switch Pro sticks: take the centre again; 0 if not that pad */
+int  usbpad_is_atari_cx(const usbpad *u);     /* 0e6a:4011 Atari CX Wireless: fire and a stick */
 
 /* The Hyperkin Trooper V2 can use the PS5 layout or the Atari layout
  * (config.h "atari"). */

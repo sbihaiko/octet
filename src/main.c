@@ -25,6 +25,8 @@
 #include "log.h"
 #include "ps5_power.h"
 #include "combo.h"
+#include "gesture.h"
+#include "fgapp.h"
 #include "config.h"
 #include "ps5_vpad.h"
 #include "remap.h"
@@ -50,6 +52,8 @@
                                    its XInput identity for under a second) */
 #define T_RESEND   50           /* ms: the last state is sent again at least this often */
 #define T_TURBO    60           /* ms per left/right step of the Trooper Atari turbo */
+#define T_APP      1000         /* ms between looks at the app in the foreground */
+#define EMU_FILE   STATE_DIR "/emulator_titles"
 #define T_REMAP    1000         /* ms between checks of the signed-in users for Stella.rmp */
 /* No silence timeout: the dongle only reports changes, so a pad held still is
  * silent. When the controller sleeps or switches off, the dongle enumerates
@@ -81,6 +85,9 @@ typedef struct {
     int lb_latch;               /* LB held since before: edge already seen */
     int xinput;                 /* View + Menu as the touchpad (combo.h) */
     combo combo;
+    int cx;                     /* Atari CX: double tap, then hold fire, is PS (gesture.h) */
+    gesture gesture;
+    uint32_t raw;               /* the buttons as the pad sent them, before the gesture */
     pad_state sent;             /* what the virtual pad was last given */
     long remote_at;             /* ms: rumble last read */
     int rumbling;
@@ -167,6 +174,16 @@ static void set_swap(int slot, int on)
              config_set_swap(name, on) ? "" : " (not saved)");
 }
 
+/* From the settings page: the Switch Pro stick centre again, sticks at rest. */
+static int calibrate_pad(int slot)
+{
+    ctl *c = &g_ctl[slot];
+
+    if (!c->pad || !usbpad_recalibrate(c->pad)) return 0;
+    log_line("slot %d: stick centre taken again", slot);
+    return 1;
+}
+
 static void set_atari(int slot, int on)
 {
     ctl *c = &g_ctl[slot];
@@ -181,6 +198,40 @@ static void set_atari(int slot, int on)
     usbpad_set_atari(c->pad, on);
     log_line("slot %d: %s layout for \"%s\"%s", slot, on ? "Atari" : "PS5", name,
              config_set_atari(name, on) ? "" : " (not saved)");
+}
+
+static int g_in_emu = 1;                /* the emulator is in the foreground (or unknown: the safe side) */
+static char g_app_last[FGAPP_TITLE_MAX] = "?";
+static long g_app_at;
+
+/* Is the foreground app the emulator? EMU_FILE lists its title ids, one per
+ * line. Unknown (the system cannot say, or no list yet) counts as the
+ * emulator, so that a held fire is never taken for PS by mistake. The home
+ * screen (no app) is not the emulator. Logged when it changes. */
+static void app_update(long now)
+{
+    char title[FGAPP_TITLE_MAX], list[1024] = "";
+    const char *shown;
+    int r, emu;
+    FILE *f;
+
+    if (g_app_at && now - g_app_at < T_APP) return;
+    g_app_at = now;
+    r = fgapp_title(title, sizeof title);
+    if ((f = fopen(EMU_FILE, "r"))) {
+        size_t n = fread(list, 1, sizeof list - 1, f);
+        list[n] = 0;
+        fclose(f);
+    }
+    if (r < 0) emu = 1;
+    else if (r == 0) emu = 0;
+    else emu = !*list || fgapp_listed(list, title);
+    shown = r < 0 ? "unavailable" : r == 0 ? "none" : title;
+    if (strcmp(shown, g_app_last) != 0 || emu != g_in_emu) {
+        snprintf(g_app_last, sizeof g_app_last, "%s", shown);
+        log_line("app: foreground %s, emulator %s", shown, emu ? "yes" : "no");
+    }
+    g_in_emu = emu;
 }
 
 static char g_remap_last[512];
@@ -256,6 +307,24 @@ static void ctl_poll(int slot, long now)
     ctl *c = &g_ctl[slot];
     int r = usbpad_poll(c->pad, &c->st);
 
+    /* Atari CX: a double tap of fire, then a held fire, is PS (a tap at 1.5 s,
+     * held at 3 s). It runs on the physical fire, before the A/B swap. */
+    if (c->cx) gesture_set_solo(&c->gesture, !g_in_emu);
+    if (c->cx && r > 0) {
+        c->raw = c->st.buttons;
+        c->st.buttons = gesture_filter(&c->gesture, c->raw, now);
+    } else if (c->cx && r == 0 && c->vpad_made && gesture_busy(&c->gesture)) {
+        pad_state t = c->st;            /* the clock alone moved the gesture on */
+
+        t.buttons = gesture_filter(&c->gesture, c->raw, now);
+        if (c->swap) config_apply_swap(&t);
+        if (c->ps_latch) t.buttons &= ~(uint32_t)PAD_PS;
+        if (t.buttons != c->st.buttons) {
+            c->st = t;
+            ctl_send(slot, now);
+        }
+    }
+
     if (r > 0 && c->swap) config_apply_swap(&c->st);
 
     /* Hyperkin Trooper V2: Select + Start together is the PS button. */
@@ -310,6 +379,8 @@ static void ctl_poll(int slot, long now)
         c->turbo_on = 0;
         c->fire_on = 0;
         c->lb_latch = 0;
+        gesture_reset(&c->gesture);
+        c->raw = 0;
         pad_state_reset(&c->st);
     } else if (r > 0) {
         int ps_new = (c->st.buttons & PAD_PS) && !c->ps_latch;
@@ -486,6 +557,8 @@ int main(void)
     while (!g_stop) {
         long now = now_ms();
 
+        app_update(now);
+
         /* New pads, while a slot is free: each gets the first free one. */
         if (now - last_scan >= T_SCAN) {
             last_scan = now;
@@ -506,6 +579,9 @@ int main(void)
                     g_ctl[i].fire_on = 0;
                     g_ctl[i].lb_latch = 0;
                     g_ctl[i].xinput = !strcmp(usbpad_mode(g_ctl[i].pad), "XInput");
+                    g_ctl[i].cx = usbpad_is_atari_cx(g_ctl[i].pad);
+                    gesture_reset(&g_ctl[i].gesture);
+                    g_ctl[i].raw = 0;
                     combo_reset(&g_ctl[i].combo);
                     g_ctl[i].user_at = -10000;
                     g_ctl[i].rumbling = 0;
@@ -526,7 +602,7 @@ int main(void)
         {
             web_pad w[HOST_MAX_PADS];
             web_fill(w, now);
-            web_poll(w, HOST_MAX_PADS, set_swap, set_atari);
+            web_poll(w, HOST_MAX_PADS, set_swap, set_atari, calibrate_pad);
         }
         remap_update(now);
 
