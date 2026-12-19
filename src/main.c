@@ -53,6 +53,7 @@
 #define T_RESEND   50           /* ms: the last state is sent again at least this often */
 #define T_TURBO    60           /* ms per left/right step of the Trooper Atari turbo */
 #define T_APP      1000         /* ms between looks at the app in the foreground */
+#define T_PS_OFF   10000        /* ms of PS held that switch a pad off (the Atari CX: gesture.h) */
 #define EMU_FILE   STATE_DIR "/emulator_titles"
 #define T_REMAP    1000         /* ms between checks of the signed-in users for Stella.rmp */
 /* No silence timeout: the dongle only reports changes, so a pad held still is
@@ -89,6 +90,7 @@ typedef struct {
     gesture gesture;
     uint32_t raw;               /* the buttons as the pad sent them, before the gesture */
     int fire_latch;             /* Atari CX: fire held since the long press or the press that woke it */
+    long ps_since;              /* ms: PS held since then (0: not held); T_PS_OFF switches the pad off */
     pad_state sent;             /* what the virtual pad was last given */
     long remote_at;             /* ms: rumble last read */
     int rumbling;
@@ -303,6 +305,24 @@ static void ctl_send(int slot, long now)
     c->last_sent = now;
 }
 
+/* Switched off from the pad, as a DualSense is by holding PS: the virtual pad
+ * goes and the slot's user is signed out. The dongle stays open; the pad
+ * comes back with PS (fire on the Atari CX). */
+static void pad_off(int slot, const char *how, const char *wake)
+{
+    ctl *c = &g_ctl[slot];
+
+    vpad_remove(slot);
+    vpad_named_user_left(slot);
+    vpad_owner_left(slot);
+    usbpad_rumble(c->pad, 0, 0);
+    c->vpad_made = 0;
+    c->turned_off = 1;
+    c->ps_since = 0;
+    log_line("slot %d: pad off by %s; press %s to turn it back on", slot, how, wake);
+    notify("%s turned off\nPress %s to turn it back on", c->model, wake);
+}
+
 static void ctl_poll(int slot, long now)
 {
     ctl *c = &g_ctl[slot];
@@ -329,16 +349,9 @@ static void ctl_poll(int slot, long now)
     /* Atari CX outside the emulator: fire held 10 s switches the pad off, as
      * holding PS does to a DualSense. Its user is signed out; fire wakes it. */
     if (c->cx && gesture_take_off(&c->gesture) && c->vpad_made) {
-        vpad_remove(slot);
-        vpad_named_user_left(slot);
-        vpad_owner_left(slot);
-        usbpad_rumble(c->pad, 0, 0);
-        c->vpad_made = 0;
-        c->turned_off = 1;
         c->ps_latch = 0;
         c->fire_latch = 1;
-        log_line("slot %d: pad off by long press; press fire to turn it back on", slot);
-        notify("%s turned off\nPress fire to turn it back on", c->model);
+        pad_off(slot, "long press", "fire");
     }
 
     if (r > 0 && c->swap) config_apply_swap(&c->st);
@@ -398,6 +411,7 @@ static void ctl_poll(int slot, long now)
         gesture_reset(&c->gesture);
         c->raw = 0;
         c->fire_latch = 0;
+        c->ps_since = 0;
         pad_state_reset(&c->st);
     } else if (r > 0) {
         int ps_new = (c->st.buttons & PAD_PS) && !c->ps_latch;
@@ -429,6 +443,20 @@ static void ctl_poll(int slot, long now)
         c->last_sent = now;
     } else if (c->vpad_made && (now - c->last_sent >= T_RESEND || (c->xinput && c->combo.held))) {
         ctl_send(slot, now);            /* keep the pad fed; let a held-back View or Menu out */
+    }
+    /* Every other pad: PS (Start on the pads that have no PS) held 10 s switches
+     * it off. Timed by the clock, as some pads send nothing while held. */
+    if (!c->cx && r >= 0 && c->vpad_made) {
+        if ((c->st.buttons & PAD_PS) && !c->ps_latch) {
+            if (!c->ps_since) c->ps_since = now;
+            else if (now - c->ps_since >= T_PS_OFF) {
+                c->ps_latch = 1;                /* PS must be let go before it wakes the pad */
+                pad_off(slot, "PS held 10 s", "PS");
+                return;
+            }
+        } else {
+            c->ps_since = 0;
+        }
     }
     if (r == 0 && c->atari && c->turbo_on && c->vpad_made && now - c->turbo_at >= T_TURBO) {
         c->turbo_phase ^= 1;
@@ -607,6 +635,7 @@ int main(void)
                     gesture_reset(&g_ctl[i].gesture);
                     g_ctl[i].raw = 0;
                     g_ctl[i].fire_latch = 0;
+                    g_ctl[i].ps_since = 0;
                     combo_reset(&g_ctl[i].combo);
                     g_ctl[i].user_at = -10000;
                     g_ctl[i].rumbling = 0;

@@ -35,6 +35,12 @@ The right column is what the console and the games see.
   a tap shorter than 60 ms is sent for 60 ms when it ends.
 - **PS latch**: the first PS press that turns a pad back on is not passed to
   the console.
+- **Switch off from the pad**: hold the button that sends PS for 10 s (Start
+  on the pads that have no PS button, such as the Switch HID pads). The
+  virtual DualSense is removed and the slot's user is signed out; the log
+  says `slot N: pad off by PS held 10 s`. A new PS press switches the pad on
+  again. This works in any app. The Atari CX, with one button, uses fire
+  held 10 s outside the emulator (see its section).
 - **Owner**: octet remembers the user of each slot in `/data/octet/owner` and
   signs that user back in when the controller returns.
 - **L2 and R2**: analog triggers set both the button and the 0..255 value.
