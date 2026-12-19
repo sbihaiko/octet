@@ -88,6 +88,7 @@ typedef struct {
     int cx;                     /* Atari CX: double tap, then hold fire, is PS (gesture.h) */
     gesture gesture;
     uint32_t raw;               /* the buttons as the pad sent them, before the gesture */
+    int fire_latch;             /* Atari CX: fire held since the long press or the press that woke it */
     pad_state sent;             /* what the virtual pad was last given */
     long remote_at;             /* ms: rumble last read */
     int rumbling;
@@ -325,6 +326,21 @@ static void ctl_poll(int slot, long now)
         }
     }
 
+    /* Atari CX outside the emulator: fire held 10 s switches the pad off, as
+     * holding PS does to a DualSense. Its user is signed out; fire wakes it. */
+    if (c->cx && gesture_take_off(&c->gesture) && c->vpad_made) {
+        vpad_remove(slot);
+        vpad_named_user_left(slot);
+        vpad_owner_left(slot);
+        usbpad_rumble(c->pad, 0, 0);
+        c->vpad_made = 0;
+        c->turned_off = 1;
+        c->ps_latch = 0;
+        c->fire_latch = 1;
+        log_line("slot %d: pad off by long press; press fire to turn it back on", slot);
+        notify("%s turned off\nPress fire to turn it back on", c->model);
+    }
+
     if (r > 0 && c->swap) config_apply_swap(&c->st);
 
     /* Hyperkin Trooper V2: Select + Start together is the PS button. */
@@ -381,12 +397,19 @@ static void ctl_poll(int slot, long now)
         c->lb_latch = 0;
         gesture_reset(&c->gesture);
         c->raw = 0;
+        c->fire_latch = 0;
         pad_state_reset(&c->st);
     } else if (r > 0) {
         int ps_new = (c->st.buttons & PAD_PS) && !c->ps_latch;
 
         if (!(c->st.buttons & PAD_PS)) c->ps_latch = 0;
-        if (!c->vpad_made && c->turned_off) {
+        if (c->cx && !(c->raw & PAD_CROSS)) c->fire_latch = 0;
+        if (!c->vpad_made && c->turned_off && c->cx && (c->raw & PAD_CROSS) && !c->fire_latch) {
+            c->vpad_made = vpad_add(slot);      /* that press only switches it on: not passed on */
+            c->turned_off = 0;
+            c->fire_latch = 1;
+            log_line("slot %d: fire pressed: virtual pad back on", slot);
+        } else if (!c->vpad_made && c->turned_off) {
             if (ps_new) {               /* that press only switches it on: not passed on */
                 c->vpad_made = vpad_add(slot);
                 c->turned_off = 0;
@@ -401,6 +424,7 @@ static void ctl_poll(int slot, long now)
             notify("%s connected", c->model);
         }
         if (c->ps_latch) c->st.buttons &= ~(uint32_t)PAD_PS;
+        if (c->fire_latch) c->st.buttons &= ~(uint32_t)(PAD_CROSS | PAD_PS);
         if (c->vpad_made) ctl_send(slot, now);
         c->last_sent = now;
     } else if (c->vpad_made && (now - c->last_sent >= T_RESEND || (c->xinput && c->combo.held))) {
@@ -582,6 +606,7 @@ int main(void)
                     g_ctl[i].cx = usbpad_is_atari_cx(g_ctl[i].pad);
                     gesture_reset(&g_ctl[i].gesture);
                     g_ctl[i].raw = 0;
+                    g_ctl[i].fire_latch = 0;
                     combo_reset(&g_ctl[i].combo);
                     g_ctl[i].user_at = -10000;
                     g_ctl[i].rumbling = 0;

@@ -252,6 +252,14 @@ The controller has no PS button. Two gestures stand for it. Both use fire only.
 | Anywhere | Fire, fire, then hold the third press 1.5 s and let go | PS tap (100 ms) |
 | Anywhere | Fire, fire, then hold the third press 3 s | PS held until fire is let go |
 | Outside the emulator | Hold one press of fire 3 s | PS held until fire is let go |
+| Outside the emulator | Hold one press of fire 10 s | The pad is switched off |
+
+**Switch off.** A DualSense is switched off by holding PS about 10 s. On the
+Atari CX, fire held 10 s outside the emulator does the same: PS is let go, the
+virtual DualSense is removed and the slot's user is signed out. The log says
+`slot N: pad off by long press`. The dongle stays plugged in. The next press of
+fire switches the pad on again; that press is not passed on as Cross. In the
+emulator a held fire never switches the pad off.
 
 Every press goes through as Cross while it lasts, so taps in a game cost no
 latency. From 1.5 s of the third press the Cross stops. A press let go earlier

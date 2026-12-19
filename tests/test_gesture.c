@@ -111,6 +111,32 @@ int main(void)
     CHECK(gesture_filter(&g, F, 9000 + GESTURE_HOLD_PS_MS + 1000) == F, "emulator: held press is fire");
     gesture_filter(&g, 0, 14000);
 
+    /* outside the emulator: fire held 10 s switches the pad off, once */
+    gesture_reset(&g);
+    gesture_set_solo(&g, 1);
+    gesture_filter(&g, F, 20000);
+    CHECK(gesture_filter(&g, F, 20000 + GESTURE_HOLD_PS_MS) == PS, "solo: 3 s is PS held");
+    CHECK(gesture_busy(&g), "solo: PS held needs the clock");
+    CHECK(gesture_filter(&g, F, 20000 + GESTURE_OFF_MS - 1) == PS, "not yet 10 s: PS still held");
+    CHECK(!gesture_take_off(&g), "no off before 10 s");
+    CHECK(gesture_filter(&g, F, 20000 + GESTURE_OFF_MS) == 0, "10 s: PS let go");
+    CHECK(gesture_take_off(&g), "10 s: off");
+    CHECK(!gesture_take_off(&g), "off is taken once");
+    CHECK(gesture_filter(&g, F, 20000 + GESTURE_OFF_MS + 500) == 0, "still held: nothing");
+    CHECK(gesture_filter(&g, 0, 31000) == 0, "release");
+    CHECK(gesture_filter(&g, F, 31200) == F, "next press is fire again");
+    CHECK(!gesture_take_off(&g), "no off from a new press");
+    gesture_filter(&g, 0, 31300);
+
+    /* in the emulator PS held never turns into off */
+    double_tap(&g);
+    gesture_set_solo(&g, 0);
+    gesture_filter(&g, F, 400);
+    CHECK(gesture_filter(&g, F, 400 + GESTURE_HOLD_PS_MS) == PS, "emulator: gesture PS held");
+    CHECK(gesture_filter(&g, F, 400 + GESTURE_OFF_MS + 1000) == PS, "emulator: still PS after 10 s");
+    CHECK(!gesture_take_off(&g), "emulator: no off");
+    gesture_filter(&g, 0, 12000);
+
     /* other buttons pass untouched */
     gesture_reset(&g);
     CHECK(gesture_filter(&g, PAD_LEFT | PAD_UP, 0) == (PAD_LEFT | PAD_UP), "stick only");
