@@ -18,13 +18,30 @@ void switch_sticks_reset(switch_sticks *c)
     }
 }
 
+void switch_sticks_recentre(switch_sticks *c)
+{
+    int i;
+
+    c->set = 0;
+    c->have = 0;
+    c->still = 0;
+    c->samples = 0;
+    for (i = 0; i < 4; i++) {
+        c->centre[i] = 2048;
+        c->cand[i] = 2048;
+    }
+}
+
+/* Still, and near the middle of the range: junk that repeats (a corner, or a
+ * value the pad holds before it settles) is no centre. */
 static int held_still(const switch_sticks *c, const int v[4])
 {
     int i;
 
     for (i = 0; i < 4; i++) {
-        int d = v[i] - c->cand[i];
+        int d = v[i] - c->cand[i], m = v[i] - 2048;
         if (d > SWITCH_STICK_STILL || d < -SWITCH_STICK_STILL) return 0;
+        if (m > SWITCH_STICK_NEAR || m < -SWITCH_STICK_NEAR) return 0;
     }
     return 1;
 }

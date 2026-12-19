@@ -155,12 +155,46 @@ static void owner_load(void)
     }
 }
 
+/* Users octet itself signed in ("previous owner", pre-login, login): only
+ * those are signed out again when a slot changes hands. A user the person
+ * signed in by hand is never touched. */
+static int32_t g_octet_in[4] = { -1, -1, -1, -1 };
+static int signed_in(int32_t user);
+
+static int octet_in_has(int32_t id)
+{
+    int i;
+
+    for (i = 0; i < 4; i++) if (g_octet_in[i] == id) return 1;
+    return 0;
+}
+
+static void octet_in_add(int32_t id)
+{
+    int i;
+
+    if (octet_in_has(id)) return;
+    for (i = 0; i < 4; i++) if (g_octet_in[i] == -1) { g_octet_in[i] = id; return; }
+    g_octet_in[0] = id;
+}
+
+static void octet_in_del(int32_t id)
+{
+    int i;
+
+    for (i = 0; i < 4; i++) if (g_octet_in[i] == id) g_octet_in[i] = -1;
+}
+
+static void owner_released(int slot, int32_t old);
+
 static void owner_save(int slot, int32_t user)
 {
     char path[64], tmp[72];
     FILE *f;
+    int32_t old;
 
     if (slot < 0 || slot >= HOST_MAX_PADS || user == g_owner[slot]) return;
+    old = g_owner[slot];
     g_owner[slot] = user;
     owner_path(slot, path, sizeof path);
     snprintf(tmp, sizeof tmp, "%s.tmp", path);
@@ -170,6 +204,7 @@ static void owner_save(int slot, int32_t user)
         rename(tmp, path);
     }
     log_line("slot %d: now used by user %#x, remembered", slot, (unsigned)user);
+    if (old != user) owner_released(slot, old);
 }
 
 static int signed_in(int32_t user)
@@ -182,6 +217,27 @@ static int signed_in(int32_t user)
     return 0;
 }
 static vslot g_slot[HOST_MAX_PADS];
+
+/* The slot changed hands (the person chose another user for the pad on the
+ * console): the user octet had signed in for the old owner would stay signed
+ * in with no pad, until the console restarts. Sign it out, unless another
+ * live slot uses it. */
+static void owner_released(int slot, int32_t old)
+{
+    int i;
+    int32_t r;
+
+    if (old == -1 || old == 0 || !octet_in_has(old) || !signed_in(old)) return;
+    for (i = 0; i < HOST_MAX_PADS; i++) {
+        if (i == slot || g_slot[i].st == VP_FREE) continue;
+        if (g_owner[i] == old) return;
+    }
+    r = sceUserServiceLogout(old);
+    octet_in_del(old);
+    log_line("slot %d: logout previous owner %#x, the slot changed hands: %#x", slot, (unsigned)old,
+             (unsigned)r);
+}
+
 static void ps_tick(long now);
 
 /* The identification under way: one at a time, so a DEVICE_ADDED line can
@@ -625,18 +681,17 @@ void vpad_named_user_left(int slot)
 
 /* octet: the controller left (or the console turned the pad off). Sign out
  * the PS5 user the slot was last bound to, so the user does not stay signed
- * in without a controller. The console's own (initial) user stays signed
- * in, and another live slot that uses the same user keeps it signed in. */
+ * in without a controller. This includes the console's own (initial) user,
+ * even if it is the only one signed in. Another live slot that uses the same
+ * user keeps it signed in. */
 void vpad_owner_left(int slot)
 {
     int i;
-    int32_t id, r, init = -1;
+    int32_t id, r;
 
     if (slot < 0 || slot >= HOST_MAX_PADS) return;
     id = g_owner[slot];
     if (id == -1 || id == 0 || !signed_in(id)) return;
-    if (sceUserServiceGetInitialUser(&init) != 0) init = -1;
-    if (id == init) return;
     for (i = 0; i < HOST_MAX_PADS; i++) {
         if (i == slot || g_slot[i].st == VP_FREE) continue;
         if (g_owner[i] == id) return;
@@ -806,6 +861,7 @@ static void login_named_user(int slot, const char *want, int32_t id, const char 
                  (unsigned)cand, want, (unsigned)lr);
     }
     lr = sceUserServiceLogin(id, 0);
+    if (lr == 0) octet_in_add(id);
     log_line("slot %d: %s user \"%s\" (%#x): %#x", slot, when, want, (unsigned)id, (unsigned)lr);
 }
 

@@ -26,6 +26,7 @@
 #define SWITCH_STICK_REACH  1500
 #define SWITCH_STICK_STILL  64      /* counts a stick may move between two reports and count as held */
 #define SWITCH_STICK_HELD   3       /* reports in a row within SWITCH_STICK_STILL that fix the centre */
+#define SWITCH_STICK_NEAR   1000    /* a resting stick reads within this of 2048; a held still value further out is junk */
 #define SWITCH_STICK_GIVEUP 600     /* reports without that run: the centre stays 2048 (about 10 s) */
 
 typedef struct {
@@ -36,6 +37,10 @@ typedef struct {
 } switch_sticks;
 
 void switch_sticks_reset(switch_sticks *c);
+
+/* Takes the centre again from the next reports (the sticks must be at rest);
+ * the reach learnt so far is kept. For the settings page's Calibrate. */
+void switch_sticks_recentre(switch_sticks *c);
 
 /* Report 0x30 or 0x21 to a DualSense state. 0 if it is neither. */
 int switch_parse(const unsigned char *r, int n, switch_sticks *cal, pad_state *st);

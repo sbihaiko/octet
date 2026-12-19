@@ -55,6 +55,7 @@ struct usbpad {
     unsigned char busy[N_RD + 1];
     long t_alive;
     int logged_first;
+    int swcal_logged;               /* the Switch stick centre was logged */
     unsigned char rumble[2], rumble_sent[2];    /* large, small motor: wanted, last sent */
     int rumble_pending;
     long rumble_at;                 /* ms: last rumble packet sent */
@@ -837,6 +838,19 @@ int usbpad_is_pro_hid(const usbpad *u)
     return u && u->kind == USBPAD_PRO_HID;
 }
 
+int usbpad_recalibrate(usbpad *u)
+{
+    if (!u || u->kind != USBPAD_SWITCH) return 0;
+    switch_sticks_recentre(&u->swcal);
+    u->swcal_logged = 0;
+    return 1;
+}
+
+int usbpad_is_atari_cx(const usbpad *u)
+{
+    return u && u->kind == USBPAD_ATARI;
+}
+
 int usbpad_is_m30_xinput(const usbpad *u)
 {
     return u && u->m30_xinput;
@@ -962,6 +976,12 @@ int usbpad_poll(usbpad *u, pad_state *st)
             : u->kind == USBPAD_M30 ? usbpad_parse_m30(u->buf[i], (int)u->lenp[i][0], st)
             : u->view_touchpad ? usbpad_parse_8bitdo_ultimate(u->buf[i], (int)u->lenp[i][0], st)
                                        : usbpad_parse_8bitdo(u->buf[i], (int)u->lenp[i][0], st)) {
+            if (u->kind == USBPAD_SWITCH && u->swcal.set && !u->swcal_logged) {
+                u->swcal_logged = 1;
+                log_line("usb: %s: Switch stick centre lx %d ly %d rx %d ry %d (reach %d %d %d %d)", u->path,
+                         u->swcal.centre[0], u->swcal.centre[1], u->swcal.centre[2], u->swcal.centre[3],
+                         u->swcal.reach[0], u->swcal.reach[1], u->swcal.reach[2], u->swcal.reach[3]);
+            }
             /* octet: on the Ultimate 2C in XInput the View button (-) is the
              * touchpad tap; the console has no Create button from it. */
             if (u->view_touchpad && u->kind == USBPAD_XINPUT && (st->buttons & PAD_CREATE))

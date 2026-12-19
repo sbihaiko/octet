@@ -35,6 +35,12 @@ The right column is what the console and the games see.
   a tap shorter than 60 ms is sent for 60 ms when it ends.
 - **PS latch**: the first PS press that turns a pad back on is not passed to
   the console.
+- **Switch off from the pad**: hold the button that sends PS for 10 s (Start
+  on the pads that have no PS button, such as the Switch HID pads). The
+  virtual DualSense is removed and the slot's user is signed out; the log
+  says `slot N: pad off by PS held 10 s`. A new PS press switches the pad on
+  again. This works in any app. The Atari CX, with one button, uses fire
+  held 10 s outside the emulator (see its section).
 - **Owner**: octet remembers the user of each slot in `/data/octet/owner` and
   signs that user back in when the controller returns.
 - **L2 and R2**: analog triggers set both the button and the 0..255 value.
@@ -242,6 +248,49 @@ not the Switch Pro map above.
 
 No other buttons. The virtual sticks stay centered so a joystick flick moves
 one menu entry, not two.
+
+### PS button gesture
+
+The controller has no PS button. Two gestures stand for it. Both use fire only.
+
+| Where | Gesture | DualSense |
+|---|---|---|
+| Anywhere | Fire, fire, then hold the third press 1.5 s and let go | PS tap (100 ms) |
+| Anywhere | Fire, fire, then hold the third press 3 s | PS held until fire is let go |
+| Outside the emulator | Hold one press of fire 3 s | PS held until fire is let go |
+| Outside the emulator | Hold one press of fire 10 s | The pad is switched off |
+
+**Switch off.** A DualSense is switched off by holding PS about 10 s. On the
+Atari CX, fire held 10 s outside the emulator does the same: PS is let go, the
+virtual DualSense is removed and the slot's user is signed out. The log says
+`slot N: pad off by long press`. The dongle stays plugged in. The next press of
+fire switches the pad on again; that press is not passed on as Cross. In the
+emulator a held fire never switches the pad off.
+
+Every press goes through as Cross while it lasts, so taps in a game cost no
+latency. From 1.5 s of the third press the Cross stops. A press let go earlier
+is only fire. A tap is a press shorter than 300 ms, and the next press must
+start within 400 ms of the last one's end (`src/gesture.h`).
+
+**Inside or outside the emulator.** octet asks the system for the title id of
+the app in the foreground once a second (`src/fgapp.c`) and logs each change in
+`/data/octet/octet.log`:
+
+```
+app: foreground none, emulator no        the home screen
+app: foreground PPSA99208, emulator yes  an app that is listed, or any app while the list is empty
+```
+
+- The home screen counts as outside the emulator.
+- `/data/octet/emulator_titles` lists the title ids of the emulator, one per
+  line. Blank lines and lines that start with `#` are skipped. An app that is
+  not on the list counts as outside the emulator.
+- While the file is missing or empty, every app counts as the emulator. A held
+  fire is then never taken for PS by mistake, and the single long press works
+  on the home screen only.
+- If the system cannot say which app runs, octet counts it as the emulator.
+- Each forwarder tile on the home screen (`PPSA99xxx`) is a title of its own,
+  so the list needs one line per game that should keep fire as fire.
 
 ## Hyperkin Trooper V2 (`2e24:386a`)
 

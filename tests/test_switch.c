@@ -156,6 +156,53 @@ static void test_sticks_startup_junk(void)
     CHECK(st.lx > 180 && st.lx < 210, "half right %u", st.lx);
 }
 
+/* A value the pad repeats before it settles (far from the middle) is no centre:
+ * the stick rested near 192 on the console because of it. */
+static void test_sticks_repeated_far_value(void)
+{
+    unsigned char r[64];
+    switch_sticks cal;
+    pad_state st;
+    int k;
+
+    switch_sticks_reset(&cal);
+    for (k = 0; k < 6; k++) {                       /* the same off-centre value, again and again */
+        report(r, 0, 0, 0, 3300, 800, 3350, 700);
+        switch_parse(r, 64, &cal, &st);
+    }
+    CHECK(!cal.set, "centre taken from a far value");
+    for (k = 0; k < 4; k++) {
+        report(r, 0, 0, 0, 2050, 2046, 2049, 2047);
+        switch_parse(r, 64, &cal, &st);
+    }
+    CHECK(cal.set && cal.centre[0] == 2050, "centre after the pad settled: %d", cal.centre[0]);
+    CHECK(st.lx == 128 && st.ly == 128 && st.rx == 128 && st.ry == 128, "rest %u %u %u %u", st.lx, st.ly, st.rx, st.ry);
+}
+
+/* Calibrate: the centre is taken again from the next still reports. */
+static void test_sticks_recentre(void)
+{
+    unsigned char r[64];
+    switch_sticks cal;
+    pad_state st;
+    int k;
+
+    switch_sticks_reset(&cal);
+    for (k = 0; k < 4; k++) {
+        report(r, 0, 0, 0, 2048, 2048, 2048, 2048);
+        switch_parse(r, 64, &cal, &st);
+    }
+    CHECK(cal.set && cal.centre[0] == 2048, "first centre");
+    switch_sticks_recentre(&cal);
+    CHECK(!cal.set, "centre cleared");
+    for (k = 0; k < 4; k++) {
+        report(r, 0, 0, 0, 2300, 1900, 2200, 2000);
+        switch_parse(r, 64, &cal, &st);
+    }
+    CHECK(cal.set && cal.centre[0] == 2300 && cal.centre[1] == 1900, "new centre %d %d", cal.centre[0], cal.centre[1]);
+    CHECK(st.lx == 128 && st.ly == 128 && st.rx == 128 && st.ry == 128, "rest after recentre %u %u %u %u", st.lx, st.ly, st.rx, st.ry);
+}
+
 /* A pad handled from the moment it connects never holds still: the middle of
  * the range is the centre. */
 static void test_sticks_never_still(void)
@@ -256,6 +303,8 @@ int main(void)
     test_buttons();
     test_triggers_and_sticks();
     test_sticks_startup_junk();
+    test_sticks_repeated_far_value();
+    test_sticks_recentre();
     test_sticks_never_still();
     test_hid_pro();
     test_rumble();
