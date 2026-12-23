@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.3.3
+- **The second Atari joystick is player 2 in Stella**, whatever its user is called: the one on hub port 2,
+  or else the last slot. One joystick alone is player 1. The rule used the user name `Atari-2` before.
+
+## 2.3.2
+- **A single held fire can be a PS tap** outside the emulator: 1 s to 3 s is a PS tap, more than 3 s holds PS. The double tap gesture is the same.
+- **A held fire no longer switches the Atari CX off.**
+- **The Hyperkin Trooper V2 has the same gestures** on its left fire, and on both fires in the Atari layout.
+
 ## 2.3.1
 - **The console asks who uses a pad without a named user** (the 8BitDo Ultimate 2C, the Pro 3 and the others):
   octet no longer gives it back to its last user. The console's own login manager then turns off that user's

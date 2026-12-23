@@ -53,7 +53,7 @@
 #define T_RESEND   50           /* ms: the last state is sent again at least this often */
 #define T_TURBO    60           /* ms per left/right step of the Trooper Atari turbo */
 #define T_APP      1000         /* ms between looks at the app in the foreground */
-#define T_PS_OFF   10000        /* ms of PS held that switch a pad off (the Atari CX: gesture.h) */
+#define T_PS_OFF   10000        /* ms of PS held that switch a pad off (never a held fire) */
 #define EMU_FILE   STATE_DIR "/emulator_titles"
 #define T_REMAP    1000         /* ms between checks of the signed-in users for Stella.rmp */
 /* No silence timeout: the dongle only reports changes, so a pad held still is
@@ -86,10 +86,10 @@ typedef struct {
     int lb_latch;               /* LB held since before: edge already seen */
     int xinput;                 /* View + Menu as the touchpad (combo.h) */
     combo combo;
-    int cx;                     /* Atari CX: double tap, then hold fire, is PS (gesture.h) */
+    int cx;                     /* Atari CX, Trooper V2: a held fire is PS (gesture.h) */
     gesture gesture;
     uint32_t raw;               /* the buttons as the pad sent them, before the gesture */
-    int fire_latch;             /* Atari CX: fire held since the long press or the press that woke it */
+    uint32_t filtered;          /* the buttons as the gesture left them */
     long ps_since;              /* ms: PS held since then (0: not held); T_PS_OFF switches the pad off */
     pad_state sent;             /* what the virtual pad was last given */
     long remote_at;             /* ms: rumble last read */
@@ -240,32 +240,55 @@ static void app_update(long now)
 static char g_remap_last[512];
 static long g_remap_at;
 
-/* Rewrite the Stella remap by the signed-in user names, so the Atari pads
+/* The user of the second Atari joystick (player 2), or -1. */
+static int32_t second_joystick_user(void)
+{
+    int joy[HOST_MAX_PADS], hub2[HOST_MAX_PADS], i;
+
+    for (i = 0; i < HOST_MAX_PADS; i++) {
+        const ctl *c = &g_ctl[i];
+        const char *pp, *last;
+
+        joy[i] = c->pad && c->cx && c->vpad_made && vpad_user(i) != -1;
+        hub2[i] = 0;
+        if (!joy[i] || !usbpad_is_atari_cx(c->pad)) continue;
+        pp = usbpad_port_path(c->pad);
+        last = strrchr(pp, ',');
+        hub2[i] = !strcmp(last ? last + 1 : pp, "2");
+    }
+    i = remap_second_joystick(joy, hub2, HOST_MAX_PADS);
+    return i < 0 ? -1 : vpad_user(i);
+}
+
+/* Rewrite the Stella remap by the signed-in users, so the Atari pads
  * stay on their players whatever order the PS5 signs the users in. */
 static void remap_update(long now)
 {
-    int32_t login[4];
+    int32_t login[4], second;
     char names[4][64];
     const char *pnames[4];
     char out[512];
-    int i, n;
+    int i, n, p2 = -1;
 
     if (g_remap_at && now - g_remap_at < T_REMAP) return;
     g_remap_at = now;
     if (!vpad_login_users(login)) return;
+    second = second_joystick_user();
     for (i = 0; i < 4; i++) {
         names[i][0] = 0;
         if (login[i] != -1 && login[i] != 0) vpad_user_name(login[i], names[i], sizeof names[i]);
         pnames[i] = names[i];
+        if (second != -1 && login[i] == second) p2 = i;
     }
-    n = remap_build(pnames, out, sizeof out);
+    n = remap_build(pnames, p2, out, sizeof out);
     if (n < 0 || !strcmp(out, g_remap_last)) return;
     if (!remap_write_file(remap_stella_path(), out)) {
         log_line("remap: could not write %s", remap_stella_path());
         return;
     }
     snprintf(g_remap_last, sizeof g_remap_last, "%s", out);
-    log_line("remap: Stella users \"%s\", \"%s\", \"%s\", \"%s\"", names[0], names[1], names[2], names[3]);
+    log_line("remap: Stella users \"%s\", \"%s\", \"%s\", \"%s\", player 2 on port %d",
+             names[0], names[1], names[2], names[3], p2 + 1);
 }
 
 /* What the settings page shows. */
@@ -307,7 +330,7 @@ static void ctl_send(int slot, long now)
 
 /* Switched off from the pad, as a DualSense is by holding PS: the virtual pad
  * goes and the slot's user is signed out. The dongle stays open; the pad
- * comes back with PS (fire on the Atari CX). */
+ * comes back with PS. */
 static void pad_off(int slot, const char *how, const char *wake)
 {
     ctl *c = &g_ctl[slot];
@@ -328,30 +351,20 @@ static void ctl_poll(int slot, long now)
     ctl *c = &g_ctl[slot];
     int r = usbpad_poll(c->pad, &c->st);
 
-    /* Atari CX: a double tap of fire, then a held fire, is PS (a tap at 1.5 s,
-     * held at 3 s). It runs on the physical fire, before the A/B swap. */
+    /* Atari CX and Trooper V2: a held fire is PS (gesture.h). It runs on the
+     * physical fire, before the A/B swap. When the clock alone moves the
+     * gesture on, the last report is run again with the new buttons. */
     if (c->cx) gesture_set_solo(&c->gesture, !g_in_emu);
     if (c->cx && r > 0) {
         c->raw = c->st.buttons;
-        c->st.buttons = gesture_filter(&c->gesture, c->raw, now);
+        c->filtered = c->st.buttons = gesture_filter(&c->gesture, c->raw, now);
     } else if (c->cx && r == 0 && c->vpad_made && gesture_busy(&c->gesture)) {
-        pad_state t = c->st;            /* the clock alone moved the gesture on */
+        uint32_t b = gesture_filter(&c->gesture, c->raw, now);
 
-        t.buttons = gesture_filter(&c->gesture, c->raw, now);
-        if (c->swap) config_apply_swap(&t);
-        if (c->ps_latch) t.buttons &= ~(uint32_t)PAD_PS;
-        if (t.buttons != c->st.buttons) {
-            c->st = t;
-            ctl_send(slot, now);
+        if (b != c->filtered) {
+            c->filtered = c->st.buttons = b;
+            r = 1;
         }
-    }
-
-    /* Atari CX outside the emulator: fire held 10 s switches the pad off, as
-     * holding PS does to a DualSense. Its user is signed out; fire wakes it. */
-    if (c->cx && gesture_take_off(&c->gesture) && c->vpad_made) {
-        c->ps_latch = 0;
-        c->fire_latch = 1;
-        pad_off(slot, "long press", "fire");
     }
 
     if (r > 0 && c->swap) config_apply_swap(&c->st);
@@ -409,21 +422,14 @@ static void ctl_poll(int slot, long now)
         c->fire_on = 0;
         c->lb_latch = 0;
         gesture_reset(&c->gesture);
-        c->raw = 0;
-        c->fire_latch = 0;
+        c->raw = c->filtered = 0;
         c->ps_since = 0;
         pad_state_reset(&c->st);
     } else if (r > 0) {
         int ps_new = (c->st.buttons & PAD_PS) && !c->ps_latch;
 
         if (!(c->st.buttons & PAD_PS)) c->ps_latch = 0;
-        if (c->cx && !(c->raw & PAD_CROSS)) c->fire_latch = 0;
-        if (!c->vpad_made && c->turned_off && c->cx && (c->raw & PAD_CROSS) && !c->fire_latch) {
-            c->vpad_made = vpad_add(slot);      /* that press only switches it on: not passed on */
-            c->turned_off = 0;
-            c->fire_latch = 1;
-            log_line("slot %d: fire pressed: virtual pad back on", slot);
-        } else if (!c->vpad_made && c->turned_off) {
+        if (!c->vpad_made && c->turned_off) {
             if (ps_new) {               /* that press only switches it on: not passed on */
                 c->vpad_made = vpad_add(slot);
                 c->turned_off = 0;
@@ -438,16 +444,16 @@ static void ctl_poll(int slot, long now)
             notify("%s connected", c->model);
         }
         if (c->ps_latch) c->st.buttons &= ~(uint32_t)PAD_PS;
-        if (c->fire_latch) c->st.buttons &= ~(uint32_t)(PAD_CROSS | PAD_PS);
         if (c->vpad_made) ctl_send(slot, now);
         c->last_sent = now;
     } else if (c->vpad_made && (now - c->last_sent >= T_RESEND || (c->xinput && c->combo.held))) {
         ctl_send(slot, now);            /* keep the pad fed; let a held-back View or Menu out */
     }
     /* Every other pad: PS (Start on the pads that have no PS) held 10 s switches
-     * it off. Timed by the clock, as some pads send nothing while held. */
-    if (!c->cx && r >= 0 && c->vpad_made) {
-        if ((c->st.buttons & PAD_PS) && !c->ps_latch) {
+     * it off. Timed by the clock, as some pads send nothing while held. A PS made
+     * by a held fire never switches the pad off. */
+    if (r >= 0 && c->vpad_made) {
+        if ((c->st.buttons & PAD_PS) && !c->ps_latch && !(c->cx && (c->raw & PAD_CROSS))) {
             if (!c->ps_since) c->ps_since = now;
             else if (now - c->ps_since >= T_PS_OFF) {
                 c->ps_latch = 1;                /* PS must be let go before it wakes the pad */
@@ -631,10 +637,9 @@ int main(void)
                     g_ctl[i].fire_on = 0;
                     g_ctl[i].lb_latch = 0;
                     g_ctl[i].xinput = !strcmp(usbpad_mode(g_ctl[i].pad), "XInput");
-                    g_ctl[i].cx = usbpad_is_atari_cx(g_ctl[i].pad);
+                    g_ctl[i].cx = usbpad_is_atari_cx(g_ctl[i].pad) || usbpad_can_atari(g_ctl[i].pad);
                     gesture_reset(&g_ctl[i].gesture);
-                    g_ctl[i].raw = 0;
-                    g_ctl[i].fire_latch = 0;
+                    g_ctl[i].raw = g_ctl[i].filtered = 0;
                     g_ctl[i].ps_since = 0;
                     combo_reset(&g_ctl[i].combo);
                     g_ctl[i].user_at = -10000;

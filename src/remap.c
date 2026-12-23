@@ -34,7 +34,21 @@ int remap_core_port_for_name(const char *name)
     return 0;
 }
 
-int remap_build(const char *const names[4], char *out, size_t size)
+int remap_second_joystick(const int joy[], const int hub2[], int n)
+{
+    int i, count = 0, last = -1, two = -1;
+
+    for (i = 0; i < n; i++) {
+        if (!joy[i]) continue;
+        count++;
+        last = i;
+        if (hub2[i]) two = i;
+    }
+    if (count < 2) return -1;
+    return two >= 0 ? two : last;
+}
+
+int remap_build(const char *const names[4], int p2, char *out, size_t size)
 {
     int len, i;
     char shown[4][48];
@@ -45,12 +59,12 @@ int remap_build(const char *const names[4], char *out, size_t size)
     }
     len = snprintf(out, size,
                    "# Stella (Atari 2600): written by octet from the signed-in PS5 users.\n"
-                   "# Atari-2 -> P2; Atari-1, Atari-USBC and the PS5 user -> P1.\n"
+                   "# The second Atari joystick -> P2; every other pad -> P1.\n"
                    "# Users: 1=%s 2=%s 3=%s 4=%s\n",
                    shown[0], shown[1], shown[2], shown[3]);
     if (len < 0 || (size_t)len >= size) return -1;
     for (i = 0; i < 4; i++) {
-        int core = (names[i] && names[i][0]) ? remap_core_port_for_name(names[i]) : 0;
+        int core = i == p2 ? 1 : (names[i] && names[i][0]) ? remap_core_port_for_name(names[i]) : 0;
         int n = snprintf(out + len, size - (size_t)len, "input_remap_port_p%d = \"%d\"\n", i + 1, core);
         if (n < 0 || (size_t)len + (size_t)n >= size) return -1;
         len += n;

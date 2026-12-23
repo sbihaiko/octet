@@ -39,8 +39,8 @@ The right column is what the console and the games see.
   on the pads that have no PS button, such as the Switch HID pads). The
   virtual DualSense is removed and the slot's user is signed out; the log
   says `slot N: pad off by PS held 10 s`. A new PS press switches the pad on
-  again. This works in any app. The Atari CX, with one button, uses fire
-  held 10 s outside the emulator (see its section).
+  again. This works in any app. The Atari CX cannot be switched off
+  this way; the Trooper V2 uses Select + Start.
 - **Owner**: octet remembers the user of each slot in `/data/octet/owner` and
   signs that user back in when the controller returns.
 - **L2 and R2**: analog triggers set both the button and the 0..255 value.
@@ -257,15 +257,10 @@ The controller has no PS button. Two gestures stand for it. Both use fire only.
 |---|---|---|
 | Anywhere | Fire, fire, then hold the third press 1.5 s and let go | PS tap (100 ms) |
 | Anywhere | Fire, fire, then hold the third press 3 s | PS held until fire is let go |
-| Outside the emulator | Hold one press of fire 3 s | PS held until fire is let go |
-| Outside the emulator | Hold one press of fire 10 s | The pad is switched off |
+| Outside the emulator | Hold one press of fire 1 s to 3 s and let go | PS tap (100 ms) |
+| Outside the emulator | Hold one press of fire more than 3 s | PS held until fire is let go |
 
-**Switch off.** A DualSense is switched off by holding PS about 10 s. On the
-Atari CX, fire held 10 s outside the emulator does the same: PS is let go, the
-virtual DualSense is removed and the slot's user is signed out. The log says
-`slot N: pad off by long press`. The dongle stays plugged in. The next press of
-fire switches the pad on again; that press is not passed on as Cross. In the
-emulator a held fire never switches the pad off.
+A held fire never switches the pad off. The Atari CX has no switch-off gesture.
 
 Every press goes through as Cross while it lasts, so taps in a game cost no
 latency. From 1.5 s of the third press the Cross stops. A press let go earlier
@@ -294,7 +289,8 @@ app: foreground PPSA99208, emulator yes  an app that is listed, or any app while
 
 ## Hyperkin Trooper V2 (`2e24:386a`)
 
-The settings page has an **Atari layout** switch for this controller.
+The settings page has an **Atari layout** switch for this controller. The left
+fire (both fires in the Atari layout) has the PS gestures of the Atari CX.
 
 ### PS5 layout (default)
 
