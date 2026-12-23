@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.3.5
+- **R3 pauses and resumes Atari and Odyssey games** in RetroArch. RetroArch takes hotkeys from its first port
+  only, so the first pad that is not an Atari joystick goes there. The players stay the same.
+- The Stella remap now follows RetroArch's own pad order: the user who starts the game comes first.
+
+## 2.3.4
+- **A held fire is PS on the console's own screens also while a game is suspended.** octet now asks for the app
+  in focus. Before, it asked for the running game, which stays the same after the player goes to the home screen.
+- **In a game or an emulator, fire is only fire.** The double tap gesture is gone.
+- `/data/octet/emulator_titles` is no longer read: every game counts.
+
 ## 2.3.3
 - **The second Atari joystick is player 2 in Stella**, whatever its user is called: the one on hub port 2,
   or else the last slot. One joystick alone is player 1. The rule used the user name `Atari-2` before.

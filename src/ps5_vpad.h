@@ -69,6 +69,9 @@ void vpad_owner_left(int slot);
  * empty entry. 1 if the list could be read. */
 int  vpad_login_users(int32_t list[4]);
 
+/* The user in the foreground, who starts the next game; -1 if unknown. */
+int32_t vpad_foreground_user(void);
+
 /* octet: closes the kernel log, held open while running. */
 void vpad_shutdown(void);
 

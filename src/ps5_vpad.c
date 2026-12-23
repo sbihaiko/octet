@@ -714,6 +714,13 @@ int vpad_login_users(int32_t list[4])
     return sceUserServiceGetLoginUserIdList(list) == 0;
 }
 
+int32_t vpad_foreground_user(void)
+{
+    int32_t u;
+
+    return sceUserServiceGetForegroundUser(&u) == 0 ? u : -1;
+}
+
 int32_t vpad_user(int slot)
 {
     if (slot < 0 || slot >= HOST_MAX_PADS || g_slot[slot].st != VP_READY) return -1;

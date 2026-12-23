@@ -251,46 +251,64 @@ one menu entry, not two.
 
 ### PS button gesture
 
-The controller has no PS button. Two gestures stand for it. Both use fire only.
+The controller has no PS button. On the console's own screens, a held fire
+stands for it.
 
 | Where | Gesture | DualSense |
 |---|---|---|
-| Anywhere | Fire, fire, then hold the third press 1.5 s and let go | PS tap (100 ms) |
-| Anywhere | Fire, fire, then hold the third press 3 s | PS held until fire is let go |
-| Outside the emulator | Hold one press of fire 1 s to 3 s and let go | PS tap (100 ms) |
-| Outside the emulator | Hold one press of fire more than 3 s | PS held until fire is let go |
+| Outside games | Hold fire 1 s to 3 s and let go | PS tap (100 ms) |
+| Outside games | Hold fire more than 3 s | PS held until fire is let go |
+| In a game or an emulator | Any press | Cross only |
 
 A held fire never switches the pad off. The Atari CX has no switch-off gesture.
 
-Every press goes through as Cross while it lasts, so taps in a game cost no
-latency. From 1.5 s of the third press the Cross stops. A press let go earlier
-is only fire. A tap is a press shorter than 300 ms, and the next press must
-start within 400 ms of the last one's end (`src/gesture.h`).
+A press shorter than 1 s goes through as Cross with no delay. From 1 s the
+Cross stops (`src/gesture.h`). A press that starts in a game stays fire until
+it is let go.
 
-**Inside or outside the emulator.** octet asks the system for the title id of
-the app in the foreground once a second (`src/fgapp.c`) and logs each change in
+**In or out of a game.** octet asks the system for the title id of the app in
+focus once a second (`src/fgapp.c`) and logs each change in
 `/data/octet/octet.log`:
 
 ```
-app: foreground none, emulator no        the home screen
-app: foreground PPSA99208, emulator yes  an app that is listed, or any app while the list is empty
+app: focus NPXS40087, game no      the home screen
+app: focus PPSA99208, game yes     a game or an emulator tile
 ```
 
-- The home screen counts as outside the emulator.
-- `/data/octet/emulator_titles` lists the title ids of the emulator, one per
-  line. Blank lines and lines that start with `#` are skipped. An app that is
-  not on the list counts as outside the emulator.
-- While the file is missing or empty, every app counts as the emulator. A held
-  fire is then never taken for PS by mistake, and the single long press works
-  on the home screen only.
-- If the system cannot say which app runs, octet counts it as the emulator.
-- Each forwarder tile on the home screen (`PPSA99xxx`) is a title of its own,
-  so the list needs one line per game that should keep fire as fire.
+- Title ids that start with `NPXS` are the console's own screens. A suspended
+  game behind them does not count.
+- If the system cannot say which app is in focus, octet counts it as a game.
+
+### Players and pause in RetroArch (Atari and Odyssey)
+
+octet writes four files in RetroArch's `config` folder (`src/remap.c`). Do not
+edit them by hand.
+
+| File | Content |
+|---|---|
+| `Stella/Stella.cfg`, `O2EM/O2EM.cfg` | R3 as pause, the pad of each port, the left stick as the d-pad |
+| `remaps/Stella/Stella.rmp` | The second Atari joystick is P2; every other pad is P1 |
+| `remaps/O2EM/O2EM.rmp` | Each pad keeps its own player |
+
+**R3 pauses and resumes the game.**
+
+- RetroArch reads hotkeys from its port 1 only. Its pad 1 is the user who
+  starts the game, and an Atari joystick has no R3.
+- octet puts the first pad that is not an Atari joystick on port 1. The remap
+  files undo the trade for the core, so the players do not change.
+- R3 pauses on that one pad only. On any other pad, R3 keeps its function in
+  the core: Black/White in Stella, key 6 in O2EM.
+- RetroArch reads the files when a game opens. Connect the joysticks before
+  you open the game. After a change, close the game and open it again.
+- octet logs the choice: `remap: pads ...; second joystick: pad 3; R3 pause: pad 2`.
+
+The path of the RetroArch folder is fixed in `src/remap.h` (`REMAP_CONFIG`).
+Change it when the folder name changes.
 
 ## Hyperkin Trooper V2 (`2e24:386a`)
 
 The settings page has an **Atari layout** switch for this controller. The left
-fire (both fires in the Atari layout) has the PS gestures of the Atari CX.
+fire (both fires in the Atari layout) has the PS gesture of the Atari CX.
 
 ### PS5 layout (default)
 

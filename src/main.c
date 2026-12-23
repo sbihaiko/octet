@@ -52,9 +52,8 @@
                                    its XInput identity for under a second) */
 #define T_RESEND   50           /* ms: the last state is sent again at least this often */
 #define T_TURBO    60           /* ms per left/right step of the Trooper Atari turbo */
-#define T_APP      1000         /* ms between looks at the app in the foreground */
+#define T_APP      1000         /* ms between looks at the app in focus */
 #define T_PS_OFF   10000        /* ms of PS held that switch a pad off (never a held fire) */
-#define EMU_FILE   STATE_DIR "/emulator_titles"
 #define T_REMAP    1000         /* ms between checks of the signed-in users for Stella.rmp */
 /* No silence timeout: the dongle only reports changes, so a pad held still is
  * silent. When the controller sleeps or switches off, the dongle enumerates
@@ -203,41 +202,27 @@ static void set_atari(int slot, int on)
              config_set_atari(name, on) ? "" : " (not saved)");
 }
 
-static int g_in_emu = 1;                /* the emulator is in the foreground (or unknown: the safe side) */
+static int g_in_game = 1;               /* a game or an emulator is in focus (or unknown: the safe side) */
 static char g_app_last[FGAPP_TITLE_MAX] = "?";
 static long g_app_at;
 
-/* Is the foreground app the emulator? EMU_FILE lists its title ids, one per
- * line. Unknown (the system cannot say, or no list yet) counts as the
- * emulator, so that a held fire is never taken for PS by mistake. The home
- * screen (no app) is not the emulator. Logged when it changes. */
+/* Is a game in focus? The console's own screens are not one, also while a game
+ * is suspended behind them. Unknown counts as a game, so that a held fire is
+ * never taken for PS by mistake. Logged when it changes. */
 static void app_update(long now)
 {
-    char title[FGAPP_TITLE_MAX], list[1024] = "";
-    const char *shown;
-    int r, emu;
-    FILE *f;
+    char title[FGAPP_TITLE_MAX];
 
     if (g_app_at && now - g_app_at < T_APP) return;
     g_app_at = now;
-    r = fgapp_title(title, sizeof title);
-    if ((f = fopen(EMU_FILE, "r"))) {
-        size_t n = fread(list, 1, sizeof list - 1, f);
-        list[n] = 0;
-        fclose(f);
+    if (fgapp_title(title, sizeof title) < 0) snprintf(title, sizeof title, "unavailable");
+    g_in_game = !fgapp_is_system(title);
+    if (strcmp(title, g_app_last) != 0) {
+        snprintf(g_app_last, sizeof g_app_last, "%s", title);
+        log_line("app: focus %s, game %s", title, g_in_game ? "yes" : "no");
     }
-    if (r < 0) emu = 1;
-    else if (r == 0) emu = 0;
-    else emu = !*list || fgapp_listed(list, title);
-    shown = r < 0 ? "unavailable" : r == 0 ? "none" : title;
-    if (strcmp(shown, g_app_last) != 0 || emu != g_in_emu) {
-        snprintf(g_app_last, sizeof g_app_last, "%s", shown);
-        log_line("app: foreground %s, emulator %s", shown, emu ? "yes" : "no");
-    }
-    g_in_emu = emu;
 }
 
-static char g_remap_last[512];
 static long g_remap_at;
 
 /* The user of the second Atari joystick (player 2), or -1. */
@@ -260,35 +245,64 @@ static int32_t second_joystick_user(void)
     return i < 0 ? -1 : vpad_user(i);
 }
 
-/* Rewrite the Stella remap by the signed-in users, so the Atari pads
- * stay on their players whatever order the PS5 signs the users in. */
+/* Does an Atari joystick (no R3) play as this user? */
+static int joystick_user(int32_t user)
+{
+    int i;
+
+    for (i = 0; i < HOST_MAX_PADS; i++)
+        if (g_ctl[i].pad && g_ctl[i].cx && g_ctl[i].vpad_made && vpad_user(i) == user) return 1;
+    return 0;
+}
+
+/* The files RetroArch reads when an Atari or Odyssey game opens (remap.h). */
+enum { RA_STELLA_CFG, RA_O2EM_CFG, RA_STELLA_RMP, RA_O2EM_RMP, RA_FILES };
+static const char *const RA_PATH[RA_FILES] = {
+    REMAP_CONFIG "Stella/Stella.cfg", REMAP_CONFIG "O2EM/O2EM.cfg",
+    REMAP_CONFIG "remaps/Stella/Stella.rmp", REMAP_CONFIG "remaps/O2EM/O2EM.rmp",
+};
+
+/* Rewrite them by the signed-in users, so the pads stay on their players
+ * whatever order the PS5 signs the users in, and R3 pauses. */
 static void remap_update(long now)
 {
-    int32_t login[4], second;
-    char names[4][64];
+    static char last[RA_FILES][1024];
+    static int failed[RA_FILES];
+    int32_t login[4], order[4], second;
+    char names[4][64], out[1024];
     const char *pnames[4];
-    char out[512];
-    int i, n, p2 = -1;
+    int joy[4], i, n, p2 = -1, pause, wrote = 0;
 
     if (g_remap_at && now - g_remap_at < T_REMAP) return;
     g_remap_at = now;
     if (!vpad_login_users(login)) return;
+    remap_pad_order(login, vpad_foreground_user(), order);
     second = second_joystick_user();
     for (i = 0; i < 4; i++) {
         names[i][0] = 0;
-        if (login[i] != -1 && login[i] != 0) vpad_user_name(login[i], names[i], sizeof names[i]);
+        if (order[i] != -1) vpad_user_name(order[i], names[i], sizeof names[i]);
         pnames[i] = names[i];
-        if (second != -1 && login[i] == second) p2 = i;
+        joy[i] = order[i] != -1 && joystick_user(order[i]);
+        if (second != -1 && order[i] == second) p2 = i;
     }
-    n = remap_build(pnames, p2, out, sizeof out);
-    if (n < 0 || !strcmp(out, g_remap_last)) return;
-    if (!remap_write_file(remap_stella_path(), out)) {
-        log_line("remap: could not write %s", remap_stella_path());
-        return;
+    pause = remap_pause_pad(order, joy);
+    for (i = 0; i < RA_FILES; i++) {
+        n = i == RA_STELLA_RMP ? remap_build(pnames, p2, pause, out, sizeof out)
+          : i == RA_O2EM_RMP ? remap_build_o2em(pause, out, sizeof out)
+          : remap_build_override(pause, out, sizeof out);
+        if (n < 0 || !strcmp(out, last[i])) continue;
+        if (!remap_write_file(RA_PATH[i], out)) {
+            if (!failed[i]) log_line("remap: could not write %s", RA_PATH[i]);
+            failed[i] = 1;
+            continue;
+        }
+        failed[i] = 0;
+        snprintf(last[i], sizeof last[i], "%s", out);
+        wrote = 1;
     }
-    snprintf(g_remap_last, sizeof g_remap_last, "%s", out);
-    log_line("remap: Stella users \"%s\", \"%s\", \"%s\", \"%s\", player 2 on port %d",
-             names[0], names[1], names[2], names[3], p2 + 1);
+    if (wrote)
+        log_line("remap: pads \"%s\", \"%s\", \"%s\", \"%s\"; second joystick: pad %d; R3 pause: pad %d",
+                 names[0], names[1], names[2], names[3], p2 + 1, pause + 1);
 }
 
 /* What the settings page shows. */
@@ -354,7 +368,7 @@ static void ctl_poll(int slot, long now)
     /* Atari CX and Trooper V2: a held fire is PS (gesture.h). It runs on the
      * physical fire, before the A/B swap. When the clock alone moves the
      * gesture on, the last report is run again with the new buttons. */
-    if (c->cx) gesture_set_solo(&c->gesture, !g_in_emu);
+    if (c->cx) gesture_set_on(&c->gesture, !g_in_game);
     if (c->cx && r > 0) {
         c->raw = c->st.buttons;
         c->filtered = c->st.buttons = gesture_filter(&c->gesture, c->raw, now);
