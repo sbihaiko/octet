@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.3.1
+- **The console asks who uses a pad without a named user** (the 8BitDo Ultimate 2C, the Pro 3 and the others):
+  octet no longer gives it back to its last user. The console's own login manager then turns off that user's
+  old controller, as it does for a second DualSense or DS4, including a DualSense that connected before
+  octet started. `/data/octet/bind_user` still binds such a pad to a user, and then 2.3.0's replacement applies.
+
+## 2.3.0
+- **A new pad replaces the old one.** When a pad without a named user is given to a user, octet turns off
+  that user's other controllers, as the console's "Turn off" does (`sceMbusDisconnectDevice`). octet learns
+  each controller's user from the kernel log, so only controllers seen since octet started are known: a
+  DualSense that connected before the jailbreak is not turned off. Pads with a named user (the Atari pads
+  and the others) are not affected. `/data/octet/keep_old_pads` turns this off.
+
 ## 2.2.0
 - **Full controller map** in `docs/CONTROLLER-MAP.md`: every supported controller, dongle mode and button
   mapping, including USB identities, mode switching, View + Menu combo and vibration.

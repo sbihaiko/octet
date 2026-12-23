@@ -29,6 +29,8 @@ test:
 	./build/test_switch
 	cc -std=c11 -Wall -Wextra -Werror -Isrc -o build/test_remap src/remap.c tests/test_remap.c
 	./build/test_remap
+	cc -std=c11 -Wall -Wextra -Werror -Isrc -o build/test_owners src/owners.c tests/test_owners.c
+	./build/test_owners
 
 ifdef PS5_PAYLOAD_SDK
 include $(PS5_PAYLOAD_SDK)/toolchain/prospero.mk
@@ -37,7 +39,7 @@ endif
 CFLAGS := -std=gnu11 -Wall -Wextra -O2 -Isrc
 LDLIBS := -lScePad -lSceUserService -ldl
 
-SRCS := src/main.c src/usbpad.c src/usbdesc.c src/map8bitdo.c src/mapatari.c src/mapxinput.c src/mapswitch.c src/config.c src/combo.c src/gesture.c src/fgapp.c src/web.c src/ps5_vpad.c src/remap.c src/ps5_power.c src/lock.c src/log.c src/util.c
+SRCS := src/main.c src/usbpad.c src/usbdesc.c src/map8bitdo.c src/mapatari.c src/mapxinput.c src/mapswitch.c src/config.c src/combo.c src/gesture.c src/fgapp.c src/web.c src/ps5_vpad.c src/remap.c src/owners.c src/ps5_power.c src/lock.c src/log.c src/util.c
 
 dist/octet-$(VERSION).elf: $(SRCS) $(wildcard src/*.h)
 	@mkdir -p dist

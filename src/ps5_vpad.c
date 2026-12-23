@@ -1,4 +1,5 @@
 #include "ps5_vpad.h"
+#include "owners.h"
 #include "host.h"
 #include "log.h"
 #include "util.h"
@@ -91,6 +92,7 @@ int32_t  kernel_get_ucred_caps(pid_t pid, uint8_t caps[16]);
 int32_t  kernel_set_ucred_caps(pid_t pid, const uint8_t caps[16]);
 
 typedef int32_t (*mbus_bind_fn)(uint64_t device_id, int32_t user);
+typedef int32_t (*mbus_disconnect_fn)(uint64_t device_id);
 
 typedef struct {
     char reserved[45];
@@ -121,6 +123,8 @@ typedef struct {
 } vslot;
 
 static mbus_bind_fn g_bind;
+static mbus_disconnect_fn g_disconnect;     /* octet: the console's own "Turn off" */
+static owners_t g_owners;                   /* octet: each controller's user, from the kernel log */
 static int g_ready;                         /* vpad_init succeeded */
 static int32_t g_user = -1;
 
@@ -369,6 +373,7 @@ static void on_klog_line(const char *line)
 {
     int i;
 
+    owners_line(&g_owners, line);
     for (i = 0; i < HOST_MAX_PADS; i++) {
         vslot *v = &g_slot[i];
         char id[24];
@@ -585,6 +590,7 @@ int vpad_init(void)
     for (i = 0; i < sizeof mbus / sizeof mbus[0] && !lib; i++)
         lib = dlopen(mbus[i], RTLD_NOW | RTLD_GLOBAL);
     if (lib) g_bind = (mbus_bind_fn)dlsym(lib, "sceMbusBindDeviceWithUserId");
+    if (lib) g_disconnect = (mbus_disconnect_fn)dlsym(lib, "sceMbusDisconnectDevice");
     if (!g_bind) {
         log_line("vpad: libSceMbus not available, refusing to touch libScePad");
         return 0;
@@ -851,6 +857,26 @@ static int32_t room_candidate(void)
     return -1;
 }
 
+/* octet: a pad without a named user took over `user`: the user's other
+ * controllers are turned off, as the console's "Turn off" does, so the new
+ * pad replaces the old one. Only the controllers seen since octet started
+ * are known (a DualSense that connected before the jailbreak is not).
+ * /data/octet/keep_old_pads keeps them all. */
+static void replace_old_pads(int slot, int32_t user)
+{
+    uint64_t old[OWNERS_MAX];
+    int i, n;
+
+    if (!g_disconnect || access("/data/octet/keep_old_pads", F_OK) == 0) return;
+    n = owners_others(&g_owners, user, g_slot[slot].dev, old);
+    for (i = 0; i < n; i++) {
+        int32_t r = g_disconnect(old[i]);
+        log_line("slot %d: replaces device %#llx of user %#x: turned off (%#x)", slot,
+                 (unsigned long long)old[i], (unsigned)user, (unsigned)r);
+        owners_forget(&g_owners, old[i]);
+    }
+}
+
 static void login_named_user(int slot, const char *want, int32_t id, const char *when)
 {
     int32_t lr, cand = room_candidate();
@@ -926,13 +952,11 @@ static void finish_identification(long now)
             }
         }
         else if (bind_wanted()) to = g_user = main_user();
-        else if (g_owner[slot] != -1) {
-            /* octet: a remembered owner was signed out when its pad left;
-             * sign it back in and give the pad back, without a prompt. */
-            if (!signed_in(g_owner[slot]))
-                login_named_user(slot, "previous owner", g_owner[slot], "login");
-            to = g_owner[slot];
-        }
+        /* octet: a pad without a named user is given to nobody: the console
+         * asks who uses it, as for a DualSense, and its own login manager then
+         * turns off that user's old controller (sceMbusDisconnectDevice),
+         * including a DualSense that connected before octet started. Binding
+         * it here skipped that. */
         v->st = VP_READY;
         if (to == -1) {
             log_line("slot %d: device %#llx left unassigned: press Home on the pad to choose its user", slot,
@@ -943,6 +967,7 @@ static void finish_identification(long now)
         log_line("slot %d: device %#llx bound to user %#x: %#x", slot, (unsigned long long)v->dev,
                  (unsigned)to, (unsigned)r);
         if (r != 0) log_line("slot %d: left unassigned instead", slot);   /* the console will ask */
+        else replace_old_pads(slot, to);
     }
 }
 

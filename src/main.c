@@ -139,11 +139,11 @@ static void want_user_for(const usbpad *p, int slot, char *out, size_t size)
     }
     if (usbpad_is_pro_hid(p)) {
         /* The two 0f0d:00c1 dongles report different product names; the
-         * beige one (Pro Controller) is Nitendinho, the black one
-         * (Pro?Controller) is MasterSystem. */
+         * beige one (Pro Controller) is Nintendinho-1983, the black one
+         * (Pro?Controller) is MasterSystem1985. */
         const char *nm = usbpad_name(p);
-        if (strcmp(nm, "Pro?Controller") == 0) snprintf(out, size, "MasterSystem");
-        else snprintf(out, size, "Nitendinho");
+        if (strcmp(nm, "Pro?Controller") == 0) snprintf(out, size, "MasterSystem1985");
+        else snprintf(out, size, "Nintendinho-1983");
         return;
     }
     /* The two 8BitDo M30 2.4G dongles both report "Controller" in XInput
